@@ -778,6 +778,13 @@
     <string name="text_keyboard_layout_backspace_swipe_left_step_dp">Delete swipe speed</string>
     <string name="text_keyboard_layout_space_swipe_step_dp">Horizontal swipe speed</string>
     <string name="text_keyboard_layout_swipe_step_dp">Swipe speed (dp/step, smaller is more sensitive)</string>
+    <string name="text_keyboard_layout_row_bottom_margin">Row spacing (bottom margin only, dp)</string>
+    <string name="text_keyboard_layout_main_offset_x">Main character horizontal offset (dp)</string>
+    <string name="text_keyboard_layout_main_offset_y">Main character vertical offset (dp)</string>
+    <string name="text_keyboard_layout_main_font_size">Main character size (sp, empty = global)</string>
+    <string name="popup_editor_batch_delete">Batch delete</string>
+    <string name="popup_editor_delete_selected">Delete selected (%1$d)</string>
+    <string name="popup_editor_batch_delete_confirm">Delete the %1$d selected key mappings?</string>
     <string name="text_keyboard_layout_macro_longpress_event">Long Press Event</string>
     <string name="text_keyboard_layout_longpress_label">Long Press Label</string>
     <string name="text_keyboard_layout_longpress_label_fallback_hint">Empty means using Label in popup</string>

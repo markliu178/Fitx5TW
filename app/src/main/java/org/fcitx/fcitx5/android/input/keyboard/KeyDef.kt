@@ -70,6 +70,16 @@ open class KeyDef(
     var rowSwipeDownLabelOffsetX: Int = 0
     var rowSwipeDownLabelOffsetY: Int = 0
 
+    /** 行距（dp），只增加本行下边距；与行高一样复制在行内每个键上。 */
+    var rowBottomMarginDp: Int = 0
+
+    /** 主字符位置微调（dp，正数向右/向下）；0 表示不偏移。 */
+    var mainLabelOffsetX: Int = 0
+    var mainLabelOffsetY: Int = 0
+
+    /** 主字符字号（sp）；null 表示未设置，沿用全局字体设置。 */
+    var mainFontSize: Float? = null
+
     /**
      * 本键滑动触发距离（dp/格，越小越灵敏），作用于上/下/左/右四个方向。
      *

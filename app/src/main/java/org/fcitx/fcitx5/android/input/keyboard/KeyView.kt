@@ -613,6 +613,19 @@ open class TextKeyView(
      */
     var spaceLabelOverride: String? = null
 
+    /** 主字符独立偏置（dp）与字号覆盖（sp，null 回退全局）。 */
+    var mainLabelOffsetX: Int = 0
+        set(value) {
+            field = value
+            mainText.translationX = dp(value).toFloat()
+        }
+    var mainLabelOffsetY: Int = 0
+        set(value) {
+            field = value
+            mainText.translationY = dp(value).toFloat()
+        }
+    var mainFontSizeSp: Float? = null
+
     /**
      * 主标签的基准字号（sp），不含手势/单手模式的缩放系数。
      *
@@ -623,7 +636,8 @@ open class TextKeyView(
      * 改成方法后，[setTextScale] 每次都能取到最新配置。
      * `getFontSize` 自带结果缓存，重复调用开销可忽略。
      */
-    private fun resolveBaseMainTextSizeSp(): Float = when (textAppearance.viewId) {
+    private fun resolveBaseMainTextSizeSp(): Float = mainFontSizeSp?.coerceIn(3f, 72f)
+        ?: when (textAppearance.viewId) {
         R.id.button_space -> textAppearance.textSize
         R.id.button_layout_switch -> textAppearance.textSize
         else -> org.fcitx.fcitx5.android.input.font.FontProviders.getFontSize(

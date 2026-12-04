@@ -793,6 +793,13 @@
     <string name="text_keyboard_layout_backspace_swipe_left_step_dp">删动速度</string>
     <string name="text_keyboard_layout_space_swipe_step_dp">左右滑动速度</string>
     <string name="text_keyboard_layout_swipe_step_dp">滑动速度（dp/格，越小越灵敏）</string>
+    <string name="text_keyboard_layout_row_bottom_margin">行距（仅该行下边距，dp）</string>
+    <string name="text_keyboard_layout_main_offset_x">主字符左右偏置（dp，正数向右）</string>
+    <string name="text_keyboard_layout_main_offset_y">主字符上下偏置（dp，正数向下）</string>
+    <string name="text_keyboard_layout_main_font_size">主字符字体大小（sp，留空用全局）</string>
+    <string name="popup_editor_batch_delete">批量删除</string>
+    <string name="popup_editor_delete_selected">删除所选（%1$d）</string>
+    <string name="popup_editor_batch_delete_confirm">确定删除选中的 %1$d 个按键映射吗？</string>
     <string name="text_keyboard_layout_macro_longpress_event">长按事件</string>
     <string name="text_keyboard_layout_longpress_label">长按标签</string>
     <string name="text_keyboard_layout_longpress_label_fallback_hint">留空则在弹出菜单中使用“标签”</string>

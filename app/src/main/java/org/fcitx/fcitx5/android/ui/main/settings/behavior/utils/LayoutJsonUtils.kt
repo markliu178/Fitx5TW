@@ -164,6 +164,10 @@ object LayoutJsonUtils {
         "rowSwipeUpLabelOffsetY",
         "rowSwipeDownLabelOffsetX",
         "rowSwipeDownLabelOffsetY",
+        "rowBottomMarginDp",
+        "mainLabelOffsetX",
+        "mainLabelOffsetY",
+        "mainFontSize",
         "sym",
         "weight",
         "rowHeightPercent",
@@ -443,6 +447,10 @@ object LayoutJsonUtils {
             rowSwipeUpLabelOffsetY = parseOptionalInt(obj["rowSwipeUpLabelOffsetY"]),
             rowSwipeDownLabelOffsetX = parseOptionalInt(obj["rowSwipeDownLabelOffsetX"]),
             rowSwipeDownLabelOffsetY = parseOptionalInt(obj["rowSwipeDownLabelOffsetY"]),
+            rowBottomMarginDp = parseOptionalInt(obj["rowBottomMarginDp"]),
+            mainLabelOffsetX = parseOptionalInt(obj["mainLabelOffsetX"]),
+            mainLabelOffsetY = parseOptionalInt(obj["mainLabelOffsetY"]),
+            mainFontSize = parseOptionalFloat(obj["mainFontSize"]),
             sym = obj["sym"]?.jsonPrimitive?.contentOrNull?.let { resolveKeysym(it) },
             weight = parseOptionalFloat(obj["weight"]),
             rowHeightPercent = parseOptionalFloat(obj["rowHeightPercent"]),
@@ -947,6 +955,12 @@ object LayoutJsonUtils {
         val rowSwipeUpLabelOffsetY: Int? = null,
         val rowSwipeDownLabelOffsetX: Int? = null,
         val rowSwipeDownLabelOffsetY: Int? = null,
+        /** 行距（dp），仅作为该行下边距。 */
+        val rowBottomMarginDp: Int? = null,
+        /** 主字符偏置（dp）与字号覆盖（sp，null 回退全局）。 */
+        val mainLabelOffsetX: Int? = null,
+        val mainLabelOffsetY: Int? = null,
+        val mainFontSize: Float? = null,
         val sym: Int? = null,  // NumPadKey 使用（Fcitx keysym）
         val weight: Float? = null,
         val textColor: Int? = null,
@@ -1210,6 +1224,10 @@ object LayoutJsonUtils {
         if (keyDef.rowSwipeUpLabelOffsetY != 0) json["rowSwipeUpLabelOffsetY"] = keyDef.rowSwipeUpLabelOffsetY
         if (keyDef.rowSwipeDownLabelOffsetX != 0) json["rowSwipeDownLabelOffsetX"] = keyDef.rowSwipeDownLabelOffsetX
         if (keyDef.rowSwipeDownLabelOffsetY != 0) json["rowSwipeDownLabelOffsetY"] = keyDef.rowSwipeDownLabelOffsetY
+        if (keyDef.rowBottomMarginDp != 0) json["rowBottomMarginDp"] = keyDef.rowBottomMarginDp
+        if (keyDef.mainLabelOffsetX != 0) json["mainLabelOffsetX"] = keyDef.mainLabelOffsetX
+        if (keyDef.mainLabelOffsetY != 0) json["mainLabelOffsetY"] = keyDef.mainLabelOffsetY
+        keyDef.mainFontSize?.let { json["mainFontSize"] = it }
         keyDef.swipeStepDp?.let { json["swipeStepDp"] = it }
 
         return json
@@ -1578,6 +1596,10 @@ object LayoutJsonUtils {
         keyDef.rowSwipeUpLabelOffsetY = key.rowSwipeUpLabelOffsetY ?: 0
         keyDef.rowSwipeDownLabelOffsetX = key.rowSwipeDownLabelOffsetX ?: 0
         keyDef.rowSwipeDownLabelOffsetY = key.rowSwipeDownLabelOffsetY ?: 0
+        keyDef.rowBottomMarginDp = (key.rowBottomMarginDp ?: 0).coerceIn(0, 200)
+        keyDef.mainLabelOffsetX = key.mainLabelOffsetX ?: 0
+        keyDef.mainLabelOffsetY = key.mainLabelOffsetY ?: 0
+        keyDef.mainFontSize = key.mainFontSize?.coerceIn(3f, 72f)
         keyDef.swipeStepDp = key.swipeStepDp?.coerceIn(
             MIN_SWIPE_LEFT_STEP_DP, MAX_SWIPE_LEFT_STEP_DP
         )

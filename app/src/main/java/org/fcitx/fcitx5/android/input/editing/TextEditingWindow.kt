@@ -92,16 +92,19 @@ class TextEditingWindow : InputWindow.ExtendedInputWindow<TextEditingWindow>(Tex
             userSelection = false
             service.currentInputConnection?.performContextMenuAction(android.R.id.cut)
             service.cancelSelection()
+            service.inputView?.resetShiftOnceAfterEdit()
         }
         ui.copyButton.setOnClickListener {
             userSelection = false
             service.currentInputConnection?.performContextMenuAction(android.R.id.copy)
             service.cancelSelection()
+            service.inputView?.resetShiftOnceAfterEdit()
         }
         ui.pasteButton.setOnClickListener {
             userSelection = false
             service.currentInputConnection?.performContextMenuAction(android.R.id.paste)
             service.cancelSelection()
+            service.inputView?.resetShiftOnceAfterEdit()
         }
         ui.backspaceButton.onClickWithRepeating {
             userSelection = false

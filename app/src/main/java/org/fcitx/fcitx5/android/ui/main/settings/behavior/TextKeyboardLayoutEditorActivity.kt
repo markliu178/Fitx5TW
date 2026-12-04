@@ -2541,7 +2541,10 @@ class TextKeyboardLayoutEditorActivity : SettingsUiActivity() {
             "rowSwipeUpLabelOffsetX" to offsetField(R.string.text_keyboard_layout_row_alt_up_offset_x, "rowSwipeUpLabelOffsetX"),
             "rowSwipeUpLabelOffsetY" to offsetField(R.string.text_keyboard_layout_row_alt_up_offset_y, "rowSwipeUpLabelOffsetY"),
             "rowSwipeDownLabelOffsetX" to offsetField(R.string.text_keyboard_layout_row_alt_down_offset_x, "rowSwipeDownLabelOffsetX"),
-            "rowSwipeDownLabelOffsetY" to offsetField(R.string.text_keyboard_layout_row_alt_down_offset_y, "rowSwipeDownLabelOffsetY")
+            "rowSwipeDownLabelOffsetY" to offsetField(R.string.text_keyboard_layout_row_alt_down_offset_y, "rowSwipeDownLabelOffsetY"),
+            "rowBottomMarginDp" to offsetField(R.string.text_keyboard_layout_row_bottom_margin, "rowBottomMarginDp").apply {
+                inputType = InputType.TYPE_CLASS_NUMBER
+            }
         )
         rowOffsetEdits.forEach { (_, edit) -> form.addView(edit) }
 
@@ -2704,7 +2707,7 @@ class TextKeyboardLayoutEditorActivity : SettingsUiActivity() {
     private fun normalizeRowHeightPercent(row: MutableList<MutableMap<String, Any?>>) {
         val rowOffsetFields = listOf(
             "rowSwipeUpLabelOffsetX", "rowSwipeUpLabelOffsetY",
-            "rowSwipeDownLabelOffsetX", "rowSwipeDownLabelOffsetY"
+            "rowSwipeDownLabelOffsetX", "rowSwipeDownLabelOffsetY", "rowBottomMarginDp"
         )
         row.forEach { key ->
             val parsed = when (val raw = key["rowHeightPercent"]) {

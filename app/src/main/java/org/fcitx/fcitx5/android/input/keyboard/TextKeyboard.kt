@@ -57,6 +57,13 @@ private val NAVIGATION_ANDROID_KEYCODES = setOf(
     android.view.KeyEvent.KEYCODE_MOVE_END,
 )
 
+private val NAVIGATION_KEYSYMS = setOf(
+    FcitxKeyMapping.FcitxKey_Left, FcitxKeyMapping.FcitxKey_Right,
+    FcitxKeyMapping.FcitxKey_Up, FcitxKeyMapping.FcitxKey_Down,
+    FcitxKeyMapping.FcitxKey_Page_Up, FcitxKeyMapping.FcitxKey_Page_Down,
+    FcitxKeyMapping.FcitxKey_Home, FcitxKeyMapping.FcitxKey_End,
+)
+
 @SuppressLint("ViewConstructor")
 class TextKeyboard private constructor(
     context: Context,
@@ -1708,6 +1715,36 @@ class TextKeyboard private constructor(
             else -> {}
         }
         super.onAction(transformed, source)
+        // 方向/Home/End 等联动操作保留 Once 以连续扩展选区；之后的文本、编辑、
+        // 复制粘贴、切层等任意其他操作都归位 Shift。Lock 仍保持锁定。
+        val preserveShiftForNavigation = when (action) {
+            is KeyAction.CapsAction -> true
+            is KeyAction.SymAction -> action.sym.sym in NAVIGATION_KEYSYMS
+            is MacroAction -> isPureNavigationMacro(action)
+            else -> false
+        }
+        if (source == KeyActionListener.Source.Keyboard &&
+            !preserveShiftForNavigation && capsState == CapsState.Once
+        ) {
+            switchCapsState()
+        }
+    }
+
+    private fun isPureNavigationMacro(action: MacroAction): Boolean =
+        action.steps.isNotEmpty() && action.steps.all { step ->
+            val keys = when (step) {
+                is MacroStep.Down -> step.keys
+                is MacroStep.Up -> step.keys
+                is MacroStep.Tap -> step.keys
+                is MacroStep.Combo -> step.keys
+                else -> return@all false
+            }
+            keys.isNotEmpty() && keys.all(::isNavigationKeyRef)
+        }
+
+    /** 供文本编辑窗口的复制/剪切/粘贴等直接操作归位单击 Shift。 */
+    fun resetShiftOnce() {
+        if (capsState == CapsState.Once) switchCapsState()
     }
 
     override fun preprocessMacroAction(

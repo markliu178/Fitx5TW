@@ -101,7 +101,8 @@ class KeyEditorForm(
             row.tag = section
         }
         listOf(alphabetWeightEdit, layoutSwitchWeightEdit, symbolWeightEdit, macroWeightEdit,
-            simpleWeightEdit, placeholderWeightEdit).forEach { sectionFor(it, 2) }
+            simpleWeightEdit, placeholderWeightEdit, mainOffsetXEdit, mainOffsetYEdit,
+            mainFontSizeEdit).forEach { sectionFor(it, 2) }
         listOf(nonMacroSwipeLabelEdit, nonMacroSwipeUpLabelEdit, nonMacroSwipeDownLabelEdit,
             macroLongPressLabelEdit, altUpOffsetXEdit, altUpOffsetYEdit,
             altDownOffsetXEdit, altDownOffsetYEdit).forEach { sectionFor(it, 1) }
@@ -188,6 +189,9 @@ class KeyEditorForm(
     private var altUpOffsetYEdit: EditText? = null
     private var altDownOffsetXEdit: EditText? = null
     private var altDownOffsetYEdit: EditText? = null
+    private var mainOffsetXEdit: EditText? = null
+    private var mainOffsetYEdit: EditText? = null
+    private var mainFontSizeEdit: EditText? = null
 
     // 空白占位键专用字段。
     private var placeholderMainEdit: EditText? = null
@@ -454,6 +458,9 @@ class KeyEditorForm(
         nonMacroSwipeDownLabelEdit = null
         altUpOffsetXEdit = null
         altUpOffsetYEdit = null
+        mainOffsetXEdit = null
+        mainOffsetYEdit = null
+        mainFontSizeEdit = null
         altDownOffsetXEdit = null
         altDownOffsetYEdit = null
         placeholderMainEdit = null
@@ -1039,6 +1046,7 @@ class KeyEditorForm(
 
         if (!composeOverrideEditorMode) {
             addAltLabelOffsetEditors(keyData)
+            addMainLabelEditors(keyData)
             val appearanceStart = fieldsContainer.childCount
             splitAfterCheckBox = uiBuilder.createSplitBoundaryCheckbox(
                 fieldsContainer, keyData["splitAfter"] == true
@@ -1597,6 +1605,54 @@ class KeyEditorForm(
         }
     }
 
+    private fun addMainLabelEditors(keyData: Map<String, Any?>) {
+        fun offsetText(field: String): String =
+            (keyData[field] as? Number)?.toInt()?.takeIf { it != 0 }?.toString() ?: ""
+
+        val x = uiBuilder.createEditField(
+            getString(R.string.text_keyboard_layout_main_offset_x), offsetText("mainLabelOffsetX")
+        )
+        mainOffsetXEdit = x.second.apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
+        }
+        fieldsContainer.addView(x.first)
+
+        val y = uiBuilder.createEditField(
+            getString(R.string.text_keyboard_layout_main_offset_y), offsetText("mainLabelOffsetY")
+        )
+        mainOffsetYEdit = y.second.apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                android.text.InputType.TYPE_NUMBER_FLAG_SIGNED
+        }
+        fieldsContainer.addView(y.first)
+
+        val size = (keyData["mainFontSize"] as? Number)?.toFloat()?.let {
+            if (it % 1f == 0f) it.toInt().toString() else it.toString()
+        }.orEmpty()
+        val sizeField = uiBuilder.createEditField(
+            getString(R.string.text_keyboard_layout_main_font_size), size
+        )
+        mainFontSizeEdit = sizeField.second.apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+        }
+        fieldsContainer.addView(sizeField.first)
+    }
+
+    private fun appendMainLabelSettings(draft: MutableMap<String, Any?>) {
+        listOf(
+            "mainLabelOffsetX" to mainOffsetXEdit,
+            "mainLabelOffsetY" to mainOffsetYEdit
+        ).forEach { (field, edit) ->
+            val value = edit?.text?.toString()?.trim()?.toIntOrNull()
+            if (value != null && value != 0) draft[field] = value else draft.remove(field)
+        }
+        val size = mainFontSizeEdit?.text?.toString()?.trim()?.toFloatOrNull()
+            ?.takeIf { it in 3f..72f }
+        if (size != null) draft["mainFontSize"] = size else draft.remove("mainFontSize")
+    }
+
     private fun renderColorEditors() {
         val theme = ThemeManager.activeTheme
         // 空白占位键的配色由「自定义颜色」开关统一管辖：关着的时候这个键连底都不画，
@@ -2111,6 +2167,7 @@ class KeyEditorForm(
         }
         if (!composeOverrideEditorMode) {
             appendAltLabelOffsets(draft)
+            appendMainLabelSettings(draft)
             if (selectedType in HORIZONTAL_SWIPE_TYPES) {
                 applyHorizontalSwipeDraft(draft)
                 appendSwipeStepDraft(draft)
@@ -2654,6 +2711,7 @@ class KeyEditorForm(
         }
         if (!composeOverrideEditorMode) {
             appendAltLabelOffsets(newKey)
+            appendMainLabelSettings(newKey)
             if (selectedType in HORIZONTAL_SWIPE_TYPES) {
                 applyHorizontalSwipeDraft(newKey)
                 appendSwipeStepDraft(newKey)

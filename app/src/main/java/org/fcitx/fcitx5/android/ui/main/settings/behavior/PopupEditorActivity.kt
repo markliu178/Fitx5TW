@@ -72,6 +72,16 @@ class PopupEditorActivity : SettingsUiActivity() {
         }
     }
 
+    private val batchDeleteButton by lazy {
+        com.google.android.material.button.MaterialButton(this).apply {
+            text = getString(R.string.popup_editor_batch_delete)
+            setIconResource(R.drawable.ic_baseline_delete_24)
+        }
+    }
+
+    private var batchMode = false
+    private val selectedKeys = linkedSetOf<String>()
+
     private val usageHint by lazy {
         TextView(this).apply {
             text = getString(R.string.popup_editor_hint)
@@ -87,6 +97,7 @@ class PopupEditorActivity : SettingsUiActivity() {
             val pad = dp(16)
             setPadding(pad, pad, pad, pad)
             addView(addRowButton)
+            addView(batchDeleteButton)
             addView(usageHint)
             addView(recyclerView, LinearLayout.LayoutParams(matchParent, 0, 1f))
         }
@@ -269,7 +280,56 @@ class PopupEditorActivity : SettingsUiActivity() {
                 outRect.bottom = dp(1)
             }
         })
-        addRowButton.setOnClickListener { openEditor(null) }
+        addRowButton.setOnClickListener {
+            if (batchMode) setBatchMode(false) else openEditor(null)
+        }
+        batchDeleteButton.setOnClickListener {
+            if (!batchMode) {
+                setBatchMode(true)
+            } else if (selectedKeys.isNotEmpty()) {
+                confirmBatchDelete()
+            }
+        }
+    }
+
+    private fun setBatchMode(enabled: Boolean) {
+        batchMode = enabled
+        if (!enabled) selectedKeys.clear()
+        addRowButton.text = getString(
+            if (enabled) android.R.string.cancel else R.string.popup_editor_add_mapping
+        )
+        addRowButton.icon = if (enabled) null else getDrawable(R.drawable.ic_baseline_plus_24)
+        updateBatchButton()
+        adapter?.notifyDataSetChanged()
+    }
+
+    private fun updateBatchButton() {
+        batchDeleteButton.text = if (batchMode) {
+            getString(R.string.popup_editor_delete_selected, selectedKeys.size)
+        } else {
+            getString(R.string.popup_editor_batch_delete)
+        }
+        batchDeleteButton.isEnabled = !batchMode || selectedKeys.isNotEmpty()
+    }
+
+    private fun toggleSelection(key: String, selected: Boolean) {
+        if (selected) selectedKeys.add(key) else selectedKeys.remove(key)
+        updateBatchButton()
+    }
+
+    private fun confirmBatchDelete() {
+        val count = selectedKeys.size
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.delete)
+            .setMessage(getString(R.string.popup_editor_batch_delete_confirm, count))
+            .setPositiveButton(R.string.delete) { _, _ ->
+                selectedKeys.forEach { entries.remove(it) }
+                setBatchMode(false)
+                adapter?.notifyDataSetChanged()
+                updateSaveButtonState()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun openEditor(originalKey: String?) {
@@ -789,8 +849,14 @@ class PopupEditorActivity : SettingsUiActivity() {
 
             private val keyBadge: TextView
             private val candidatesFlow: FlowLayout
+            private val selectionBox: android.widget.CheckBox
 
             init {
+                selectionBox = android.widget.CheckBox(rowLayout.context).apply {
+                    visibility = View.GONE
+                }
+                rowLayout.addView(selectionBox)
+
                 keyBadge = TextView(rowLayout.context).apply {
                     textSize = 14f
                     setTypeface(null, android.graphics.Typeface.BOLD)
@@ -824,12 +890,17 @@ class PopupEditorActivity : SettingsUiActivity() {
                 rowLayout.setOnClickListener {
                     val pos = bindingAdapterPosition
                     if (pos != RecyclerView.NO_POSITION) {
-                        openEditor(sortedKeys[pos])
+                        val key = sortedKeys[pos]
+                        if (batchMode) {
+                            selectionBox.isChecked = !selectionBox.isChecked
+                        } else {
+                            openEditor(key)
+                        }
                     }
                 }
                 rowLayout.setOnLongClickListener {
                     val pos = bindingAdapterPosition
-                    if (pos != RecyclerView.NO_POSITION) {
+                    if (!batchMode && pos != RecyclerView.NO_POSITION) {
                         confirmDelete(sortedKeys[pos])
                     }
                     true
@@ -838,6 +909,10 @@ class PopupEditorActivity : SettingsUiActivity() {
 
             fun bind(key: String, values: List<String>) {
                 keyBadge.text = key
+                selectionBox.visibility = if (batchMode) View.VISIBLE else View.GONE
+                selectionBox.setOnCheckedChangeListener(null)
+                selectionBox.isChecked = key in selectedKeys
+                selectionBox.setOnCheckedChangeListener { _, checked -> toggleSelection(key, checked) }
                 candidatesFlow.removeAllViews()
                 values.forEach { value ->
                     val candidateChip = TextView(rowLayout.context).apply {

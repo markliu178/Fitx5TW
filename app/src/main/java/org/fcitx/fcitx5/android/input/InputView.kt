@@ -3897,6 +3897,10 @@ class InputView(
         keyboardWindow.switchLayer(mode, target)
     }
 
+    internal fun resetShiftOnceAfterEdit() {
+        (keyboardWindow.currentKeyboard as? TextKeyboard)?.resetShiftOnce()
+    }
+
     internal fun consumeOneShotLayer() {
         keyboardWindow.consumeOneShotLayer()
     }

@@ -415,6 +415,7 @@ abstract class BaseKeyboard(
     private val keyRippleLocation = IntArray(2)
     private val keyRippleOriginLocation = IntArray(2)
     private var rowHeightPercents: List<Float> = emptyList()
+    private var rowBottomMargins: List<Int> = emptyList()
     private var horizontalGapScale = 1f
     private var composing = false
 
@@ -708,6 +709,9 @@ abstract class BaseKeyboard(
             row.map { def -> rows[rowIndex].indexOfFirst { it === def } }
         }
         rowHeightPercents = resolveRowHeightPercents(effectiveRows)
+        rowBottomMargins = effectiveRows.map { row ->
+            row.maxOfOrNull { it.rowBottomMarginDp }?.coerceIn(0, 200) ?: 0
+        }
 
         val rowsSignature = currentRowsSignature(currentLayoutVariant, splitKeyAreaScale)
         val cachedRows = reusableRowsCache[rowsSignature]
@@ -855,6 +859,7 @@ abstract class BaseKeyboard(
                 mainGrid.add(row, lParams {
                     height = 0
                     verticalWeight = rowHeightPercents.getOrElse(index) { 1f }
+                    bottomMargin = dp(rowBottomMargins.getOrElse(index) { 0 })
                     if (index == 0) topOfParent()
                     else below(keyRows[index - 1])
                     if (index == keyRows.size - 1) bottomOfParent()
@@ -930,6 +935,7 @@ abstract class BaseKeyboard(
                 add(row, lParams {
                     height = 0
                     verticalWeight = rowHeightPercents.getOrElse(index) { 1f }
+                    bottomMargin = dp(rowBottomMargins.getOrElse(index) { 0 })
                     if (index == 0) topOfParent()
                     else below(keyRows[index - 1])
                     if (index == keyRows.size - 1) bottomOfParent()
@@ -1784,6 +1790,11 @@ abstract class BaseKeyboard(
             altLabelOffsetY = def.swipeUpLabelOffsetY + def.rowSwipeUpLabelOffsetY
             altLabel1OffsetX = def.swipeDownLabelOffsetX + def.rowSwipeDownLabelOffsetX
             altLabel1OffsetY = def.swipeDownLabelOffsetY + def.rowSwipeDownLabelOffsetY
+            (this as? TextKeyView)?.let { textView ->
+                textView.mainLabelOffsetX = def.mainLabelOffsetX
+                textView.mainLabelOffsetY = def.mainLabelOffsetY
+                textView.mainFontSizeSp = def.mainFontSize
+            }
             if (statisticsKeyLabel != null) {
                 statisticsKeys[this] = Unit
                 onStatisticsPress = ::recordStatisticsPress
@@ -2337,6 +2348,12 @@ abstract class BaseKeyboard(
         newView.altLabelOffsetY = item.baseDef.swipeUpLabelOffsetY + item.baseDef.rowSwipeUpLabelOffsetY
         newView.altLabel1OffsetX = item.baseDef.swipeDownLabelOffsetX + item.baseDef.rowSwipeDownLabelOffsetX
         newView.altLabel1OffsetY = item.baseDef.swipeDownLabelOffsetY + item.baseDef.rowSwipeDownLabelOffsetY
+        (newView as? TextKeyView)?.let { textView ->
+            textView.mainLabelOffsetX = item.baseDef.mainLabelOffsetX
+            textView.mainLabelOffsetY = item.baseDef.mainLabelOffsetY
+            textView.mainFontSizeSp = item.baseDef.mainFontSize
+            textView.setTextScale(currentTextScale)
+        }
         // createKeyView 已按传入的 activeDef 完成一次布局；覆盖偏移后必须重新应用，
         // 否则合成态重建时（activeDef 为 composeOverride）偏移会停在被覆盖前的值。
         when (newView) {
@@ -4406,6 +4423,10 @@ class AuxBarKeyAdapter(
             append('#').append(behaviorSig)
             append('#').append(popupSig)
             append('#').append(key.swipeStepDp)
+            append('#').append(key.rowBottomMarginDp)
+            append('#').append(key.mainLabelOffsetX)
+            append('#').append(key.mainLabelOffsetY)
+            append('#').append(key.mainFontSize)
         }
     }
 
