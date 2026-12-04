@@ -164,7 +164,7 @@
     <string name="random_theme_copy">复制为自定义主题</string>
     <string name="random_theme_generate">重新随机</string>
     <string name="random_theme_toast">随机主题：%1$d/100（对比度 %2$d，色相 %3$d，饱和度 %4$d，明度 %5$d）</string>
-    <string name="toggle_day_night_theme">亮色/暗色主题</string>
+    <string name="toggle_day_night_theme">明暗切换</string>
     <string name="key_ripple_effect">启用按键水波纹特效</string>
     <string name="move_main_text_for_alt_label">副标签存在时移动主字符</string>
     <string name="key_border">启用按键边框</string>

@@ -445,8 +445,12 @@ object ThemeManager {
         prefs.normalModeTheme.setValue(theme)
     }
 
-    fun isUsingConfiguredDarkTheme(): Boolean =
-        activeTheme.name == prefs.darkModeTheme.getValue().name
+    /**
+     * Whether the visible keyboard is currently dark. Do not compare theme names here:
+     * preference fallback and identical light/dark slot names can otherwise misclassify a
+     * light theme as dark, making the toggle repeatedly select the light theme.
+     */
+    fun isUsingConfiguredDarkTheme(): Boolean = activeTheme.isDark
 
     /**
      * Switch to the opposite configured day/night theme and disable system following so the
