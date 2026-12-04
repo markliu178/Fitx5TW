@@ -1823,6 +1823,7 @@ abstract class BaseKeyboard(
                 applySpaceSwipeThresholds(this, swipeStepDp)
                 // Track the locked swipe direction to avoid conflicting gestures
                 var swipeDirectionLocked: SwipeAxis? = null
+                var spaceSelectionSwipeActive = false
                 onGestureListener = OnGestureListener { view, event ->
                     // 每次事件都重读开关：设置里切换后无需重建键盘即可生效，且复用的
                     // 缓存行也不会拿着旧模式的判断继续跑。
@@ -1856,14 +1857,15 @@ abstract class BaseKeyboard(
                                         if (countX != 0) {
                                             val sym =
                                                 if (countX > 0) FcitxKeyMapping.FcitxKey_Right else FcitxKeyMapping.FcitxKey_Left
-                                            val action = KeyAction.SymAction(
-                                                KeySym(sym),
-                                                if (shiftActive)
-                                                    KeyStates(KeyState.Virtual, KeyState.Shift)
-                                                else KeyStates.Virtual
-                                            )
+                                            if (shiftActive) {
+                                                spaceSelectionSwipeActive = true
+                                                val keyCode = if (countX > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
+                                                getService()?.postSpaceSwipeSelectionDirections(keyCode, countX.absoluteValue)
+                                            } else {
+                                                val action = KeyAction.SymAction(KeySym(sym), KeyStates.Virtual)
+                                                repeat(countX.absoluteValue) { onAction(action) }
+                                            }
                                             repeat(countX.absoluteValue) {
-                                                onAction(action)
                                                 if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view)
                                             }
                                             true
@@ -1875,14 +1877,15 @@ abstract class BaseKeyboard(
                                         if (countY != 0) {
                                             val sym =
                                                 if (countY > 0) FcitxKeyMapping.FcitxKey_Down else FcitxKeyMapping.FcitxKey_Up
-                                            val action = KeyAction.SymAction(
-                                                KeySym(sym),
-                                                if (shiftActive)
-                                                    KeyStates(KeyState.Virtual, KeyState.Shift)
-                                                else KeyStates.Virtual
-                                            )
+                                            if (shiftActive) {
+                                                spaceSelectionSwipeActive = true
+                                                val keyCode = if (countY > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
+                                                getService()?.postSpaceSwipeSelectionDirections(keyCode, countY.absoluteValue)
+                                            } else {
+                                                val action = KeyAction.SymAction(KeySym(sym), KeyStates.Virtual)
+                                                repeat(countY.absoluteValue) { onAction(action) }
+                                            }
                                             repeat(countY.absoluteValue) {
-                                                onAction(action)
                                                 if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view)
                                             }
                                             true
@@ -1896,6 +1899,10 @@ abstract class BaseKeyboard(
                             }
                         }
                         GestureType.Up -> {
+                            if (spaceSelectionSwipeActive) {
+                                spaceSelectionSwipeActive = false
+                                getService()?.postSpaceSwipeSelectionEnd()
+                            }
                             // Reset direction lock on finger up
                             swipeDirectionLocked = null
                             onAction(KeyAction.VoiceInputHoldEnd)

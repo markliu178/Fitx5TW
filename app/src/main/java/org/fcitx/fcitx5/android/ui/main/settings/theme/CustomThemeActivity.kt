@@ -40,7 +40,6 @@ import android.view.ViewGroup
 import android.webkit.MimeTypeMap
 import android.widget.Button
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import org.fcitx.fcitx5.android.ui.common.SettingsSlider as SeekBar
@@ -53,6 +52,7 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.annotation.StringRes
 import org.fcitx.fcitx5.android.ui.common.SettingsUiActivity
 import com.google.android.material.appbar.MaterialToolbar as Toolbar
+import androidx.core.view.MenuItemCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updateLayoutParams
@@ -66,6 +66,7 @@ import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeFilesManager
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.data.theme.ThemePreset
+import org.fcitx.fcitx5.android.data.theme.ThemeRandomizer
 import org.fcitx.fcitx5.android.ui.common.withLoadingDialog
 import org.fcitx.fcitx5.android.ui.main.CropImageActivity.CropContract
 import org.fcitx.fcitx5.android.ui.main.CropImageActivity.CropOption
@@ -187,7 +188,7 @@ class CustomThemeActivity : SettingsUiActivity() {
                     theme = theme.copy(waterRippleColor = null)
                     colorPreviewDrawables[item.id]?.setColor(computeWaterRippleColor(theme))
                     applyThemePreview(theme)
-                    refreshSaveButtonState()
+                    recordDraftChange()
                 }
                 return@registerForActivityResult
             }
@@ -197,7 +198,7 @@ class CustomThemeActivity : SettingsUiActivity() {
             theme = item.setter(originalTheme, result.color)
             colorPreviewDrawables[item.id]?.setColor(result.color)
             applyThemePreview(theme)
-            refreshSaveButtonState()
+            recordDraftChange()
         }
 
     private fun computeWaterRippleColor(theme: Theme.Custom): Int {
@@ -274,7 +275,7 @@ class CustomThemeActivity : SettingsUiActivity() {
                 theme = theme.copy(name = newName)
                 supportActionBar?.title = toThemeLabel(newName)
                 applyThemePreview(theme)
-                refreshSaveButtonState()
+                recordDraftChange()
                 dialog.dismiss()
             }
         }
@@ -355,14 +356,8 @@ class CustomThemeActivity : SettingsUiActivity() {
 
     private fun applyThemePreview(
         themeForPreview: Theme.Custom,
-        background: BitmapDrawable? = currentBackgroundDrawable(themeForPreview),
-        persistRandomTheme: Boolean = true
+        background: BitmapDrawable? = currentBackgroundDrawable(themeForPreview)
     ) {
-        if (persistRandomTheme && ThemeManager.isRandomTheme(themeForPreview) &&
-            ThemeManager.currentRandomTheme != themeForPreview
-        ) {
-            ThemeManager.updateRandomTheme(themeForPreview)
-        }
         previewUi.setTheme(themeForPreview, background)
         updateSupplementColorPreview(themeForPreview)
         updateScorePreview(themeForPreview)
@@ -892,8 +887,7 @@ class CustomThemeActivity : SettingsUiActivity() {
                                 val tmpTheme = item.setter(originalTheme, c)
                                 applyThemePreview(
                                     tmpTheme,
-                                    currentBackgroundDrawable(originalTheme),
-                                    persistRandomTheme = false
+                                    currentBackgroundDrawable(originalTheme)
                                 )
                             } else if (inlinePreviewDirty) {
                                 inlinePreviewDirty = false
@@ -905,7 +899,7 @@ class CustomThemeActivity : SettingsUiActivity() {
                                 theme = item.setter(originalTheme, c)
                                 preview.setColor(c)
                                 applyThemePreview(theme)
-                                refreshSaveButtonState()
+                                recordDraftChange()
                             }
                             inlinePreviewDirty = false
                         },
@@ -913,7 +907,7 @@ class CustomThemeActivity : SettingsUiActivity() {
                             theme = theme.copy(waterRippleColor = null)
                             preview.setColor(computeWaterRippleColor(theme))
                             applyThemePreview(theme)
-                            refreshSaveButtonState()
+                            recordDraftChange()
                             inlinePreviewDirty = false
                         },
                         onCancel = {
@@ -1003,17 +997,11 @@ class CustomThemeActivity : SettingsUiActivity() {
                 topOfParent()
                 centerHorizontally()
             })
-            // Wrapper to center the preview UI horizontally
-            val previewWrapper = FrameLayout(this@CustomThemeActivity)
-            add(previewWrapper, lParams(matchConstraints, wrapContent) {
+            add(previewUi.root, lParams(matchParent, wrapContent) {
                 below(toolbar)
-                centerHorizontally()
-            })
-            previewWrapper.addView(previewUi.root, FrameLayout.LayoutParams(wrapContent, wrapContent).apply {
-                gravity = android.view.Gravity.CENTER
             })
             add(supplementPreview, lParams(matchConstraints, wrapContent) {
-                below(previewWrapper)
+                below(previewUi.root)
                 centerHorizontally()
             })
             add(scrollView, lParams {
@@ -1033,12 +1021,28 @@ class CustomThemeActivity : SettingsUiActivity() {
     private var backgroundControlsBound = false
     private var suppressVariantSwitchCallback = false
     private var saveMenuItem: MenuItem? = null
+    private var undoMenuItem: MenuItem? = null
+    private var redoMenuItem: MenuItem? = null
     private var saving = false
     private var backgroundLoading = false
     private var backgroundReady = false
     private var backgroundLoadGeneration = 0L
     private var backgroundLoadJob: Job? = null
     private var waitingForCrop = false
+
+    private data class EditorSnapshot(
+        val theme: Theme.Custom,
+        val srcImageDirty: Boolean,
+        val pendingSrcUri: Uri?,
+        val pendingSrcFile: File?,
+        val pendingCropFile: File?
+    )
+
+    private val undoHistory = mutableListOf<EditorSnapshot>()
+    private val redoHistory = mutableListOf<EditorSnapshot>()
+    private var currentSnapshot: EditorSnapshot? = null
+    private var continuousEditOrigin: EditorSnapshot? = null
+    private var restoringSnapshot = false
 
     private val isRandomMode: Boolean
         get() = ThemeManager.isRandomTheme(theme)
@@ -1049,7 +1053,7 @@ class CustomThemeActivity : SettingsUiActivity() {
             backgroundImage = bg.copy(
                 brightness = brightnessSeekBar.progress,
                 blurRadius = blurRadiusSeekBar.progress.toFloat(),
-                cropRect = backgroundStates.cropRect,
+                cropRect = backgroundStates.cropRect?.let(::Rect),
                 cropRotation = backgroundStates.cropRotation
             )
         )
@@ -1062,11 +1066,103 @@ class CustomThemeActivity : SettingsUiActivity() {
         return effectiveThemeForDirtyCheck() != initialThemeSnapshot
     }
 
+    private fun captureEditorSnapshot() = EditorSnapshot(
+        theme = effectiveThemeForDirtyCheck(),
+        srcImageDirty = backgroundStates.srcImageDirty,
+        pendingSrcUri = backgroundStates.pendingSrcUri,
+        pendingSrcFile = backgroundStates.pendingSrcFile,
+        pendingCropFile = backgroundStates.pendingCropFile
+    )
+
+    private fun recordDraftChange() {
+        if (restoringSnapshot) return
+        val next = captureEditorSnapshot()
+        val current = currentSnapshot
+        if (current == null) {
+            currentSnapshot = next
+        } else if (next != current) {
+            undoHistory.add(current)
+            redoHistory.clear()
+            currentSnapshot = next
+        }
+        refreshSaveButtonState()
+    }
+
+    private fun beginContinuousEdit() {
+        if (continuousEditOrigin == null) {
+            continuousEditOrigin = currentSnapshot ?: captureEditorSnapshot()
+        }
+    }
+
+    private fun finishContinuousEdit() {
+        val origin = continuousEditOrigin ?: return
+        continuousEditOrigin = null
+        val next = captureEditorSnapshot()
+        if (next != origin) {
+            undoHistory.add(origin)
+            redoHistory.clear()
+            currentSnapshot = next
+        }
+        refreshSaveButtonState()
+    }
+
+    private fun restoreEditorState(redo: Boolean) {
+        if (saving) return
+        finishContinuousEdit()
+        val current = currentSnapshot ?: return
+        val source = if (redo) redoHistory else undoHistory
+        if (source.isEmpty()) return
+        val target = source.removeAt(source.lastIndex)
+        (if (redo) undoHistory else redoHistory).add(current)
+        currentSnapshot = target
+        restoringSnapshot = true
+        try {
+            theme = target.theme
+            backgroundStates.srcImageDirty = target.srcImageDirty
+            backgroundStates.pendingSrcUri = target.pendingSrcUri
+            backgroundStates.pendingSrcFile = target.pendingSrcFile
+            backgroundStates.pendingCropFile = target.pendingCropFile
+            backgroundStates.cropRect = theme.backgroundImage?.cropRect?.let(::Rect)
+            backgroundStates.cropRotation = theme.backgroundImage?.cropRotation ?: 0
+            theme.backgroundImage?.let {
+                backgroundStates.croppedImageFile = resolveBackgroundFile(it.croppedFilePath)
+                backgroundStates.srcImageFile = resolveBackgroundFile(it.srcFilePath)
+            }
+            brightnessSeekBar.progress = theme.backgroundImage?.brightness ?: 70
+            blurRadiusSeekBar.progress = theme.backgroundImage?.blurRadius?.toInt() ?: 0
+            suppressVariantSwitchCallback = true
+            variantSwitch.isChecked = !theme.isDark
+            suppressVariantSwitchCallback = false
+            updateBlurRadiusLabel(blurRadiusSeekBar.progress)
+            supportActionBar?.title = toThemeLabel(theme.name)
+            refreshColorPreviews()
+            updateBackgroundEditorVisibility()
+            backgroundLoadGeneration++
+            backgroundLoadJob?.cancel()
+            backgroundLoading = false
+            backgroundReady = false
+            applyThemePreview(theme, background = null)
+        } finally {
+            restoringSnapshot = false
+            suppressVariantSwitchCallback = false
+        }
+        if (theme.backgroundImage != null) loadEditorBackground()
+        refreshSaveButtonState()
+    }
+
     private fun refreshSaveButtonState() {
         val enabled = !saving && !backgroundLoading &&
             (theme.backgroundImage == null || backgroundReady) && hasUnsavedChanges()
         saveMenuItem?.isEnabled = enabled
         saveMenuItem?.icon?.alpha = if (enabled) 255 else 90
+        undoMenuItem?.let {
+            it.isEnabled = !saving && undoHistory.isNotEmpty()
+            it.icon?.alpha = if (it.isEnabled) 255 else 90
+        }
+        redoMenuItem?.let {
+            it.isEnabled = !saving && redoHistory.isNotEmpty()
+            it.icon?.alpha = if (it.isEnabled) 255 else 90
+        }
     }
 
     private class BackgroundStates {
@@ -1107,10 +1203,11 @@ class CustomThemeActivity : SettingsUiActivity() {
             background.srcFilePath,
             brightnessSeekBar.progress,
             background.cropRect,
-            background.cropRotation
+            background.cropRotation,
+            background.blurRadius
         )
         applyThemePreview(theme, filteredDrawable)
-        refreshSaveButtonState()
+        recordDraftChange()
     }
 
     /**
@@ -1183,20 +1280,24 @@ class CustomThemeActivity : SettingsUiActivity() {
                     backgroundStates.pendingSrcFile = result.srcFile
                     backgroundStates.cropRect = result.rect
                     backgroundStates.cropRotation = result.rotation
-                    backgroundStates.pendingCropFile?.takeIf { it != result.file }?.delete()
                     backgroundStates.pendingCropFile = result.file
 
-                    if (theme.backgroundImage == null) {
-                        theme = theme.copy(
-                            backgroundImage = Theme.Custom.CustomBackground(
-                                croppedFilePath = backgroundStates.croppedImageFile.absolutePath,
-                                srcFilePath = backgroundStates.srcImageFile.absolutePath,
-                                brightness = 70,
-                                cropRect = backgroundStates.cropRect,
-                                cropRotation = backgroundStates.cropRotation,
-                                blurRadius = 10f
-                            )
+                    val previousBackground = theme.backgroundImage
+                    val background = previousBackground ?: Theme.Custom.CustomBackground(
+                        croppedFilePath = backgroundStates.croppedImageFile.absolutePath,
+                        srcFilePath = backgroundStates.srcImageFile.absolutePath,
+                        brightness = 70,
+                        cropRect = backgroundStates.cropRect,
+                        cropRotation = backgroundStates.cropRotation,
+                        blurRadius = 10f
+                    )
+                    theme = theme.copy(
+                        backgroundImage = background.copy(
+                            cropRect = backgroundStates.cropRect?.let(::Rect),
+                            cropRotation = backgroundStates.cropRotation
                         )
+                    )
+                    if (previousBackground == null) {
                         brightnessSeekBar.progress = 70
                         blurRadiusSeekBar.progress = 10
                         suppressVariantSwitchCallback = true
@@ -1206,7 +1307,7 @@ class CustomThemeActivity : SettingsUiActivity() {
                     updateBackgroundEditorVisibility()
                     updateBlurRadiusLabel(blurRadiusSeekBar.progress)
                     loadEditorBackground()
-                    refreshSaveButtonState()
+                    recordDraftChange()
                 }
             }
         }
@@ -1257,23 +1358,27 @@ class CustomThemeActivity : SettingsUiActivity() {
             }
         }
         brightnessSeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onStartTrackingTouch(bar: SeekBar) {}
-            override fun onStopTrackingTouch(bar: SeekBar) {}
+            override fun onStartTrackingTouch(bar: SeekBar) = beginContinuousEdit()
+            override fun onStopTrackingTouch(bar: SeekBar) = finishContinuousEdit()
             override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (fromUser && theme.backgroundImage != null) {
+                val background = theme.backgroundImage
+                if (fromUser && background != null) {
+                    theme = theme.copy(backgroundImage = background.copy(brightness = progress))
                     backgroundStates.updateState()
-                    refreshSaveButtonState()
+                    if (continuousEditOrigin == null) recordDraftChange() else refreshSaveButtonState()
                 }
             }
         })
         blurRadiusSeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onStartTrackingTouch(bar: SeekBar) {}
-            override fun onStopTrackingTouch(bar: SeekBar) {}
+            override fun onStartTrackingTouch(bar: SeekBar) = beginContinuousEdit()
+            override fun onStopTrackingTouch(bar: SeekBar) = finishContinuousEdit()
             override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
                 updateBlurRadiusLabel(progress)
-                if (fromUser && theme.backgroundImage != null) {
+                val background = theme.backgroundImage
+                if (fromUser && background != null) {
+                    theme = theme.copy(backgroundImage = background.copy(blurRadius = progress.toFloat()))
                     backgroundStates.updateState()
-                    refreshSaveButtonState()
+                    if (continuousEditOrigin == null) recordDraftChange() else refreshSaveButtonState()
                 }
             }
         })
@@ -1286,16 +1391,14 @@ class CustomThemeActivity : SettingsUiActivity() {
         backgroundLoadJob?.cancel()
         backgroundLoading = false
         backgroundReady = false
-        backgroundStates.pendingCropFile?.delete()
         backgroundStates.pendingCropFile = null
         backgroundStates.srcImageExtension = null
         backgroundStates.srcImageDirty = false
         backgroundStates.pendingSrcUri = null
-        backgroundStates.pendingSrcFile?.delete()
         backgroundStates.pendingSrcFile = null
         applyThemePreview(theme)
         updateBackgroundEditorVisibility()
-        refreshSaveButtonState()
+        recordDraftChange()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1320,7 +1423,7 @@ class CustomThemeActivity : SettingsUiActivity() {
         backgroundStates.pendingSrcFile = pendingCacheFile(savedInstanceState?.getString(STATE_SOURCE), "source")
         backgroundStates.pendingSrcUri = savedInstanceState?.getString(STATE_URI)?.let(Uri::parse)
         backgroundStates.srcImageDirty = savedInstanceState?.getBoolean(STATE_IMAGE_DIRTY) ?: false
-        previewUi = KeyboardPreviewUi(this, theme)
+        previewUi = KeyboardPreviewUi(this, theme).apply { setFillMaxWidth(true) }
         setSupportActionBar(toolbar)
         supportActionBar!!.setDisplayHomeAsUpEnabled(true)
         supportActionBar?.title = toThemeLabel(theme.name)
@@ -1340,6 +1443,7 @@ class CustomThemeActivity : SettingsUiActivity() {
         initialThemeSnapshot = savedInstanceState?.let {
             BundleCompat.getParcelable(it, STATE_INITIAL, Theme.Custom::class.java)
         } ?: effectiveThemeForDirtyCheck()
+        currentSnapshot = captureEditorSnapshot()
         if (newCreated && savedInstanceState == null) {
             cropLabel.visibility = View.GONE
             previewUi.onSizeMeasured = { w, h ->
@@ -1401,11 +1505,11 @@ class CustomThemeActivity : SettingsUiActivity() {
 
     private fun attemptExit() {
         if (saving) return
-        if (!hasUnsavedChanges() || isRandomMode) { cancel(); return }
+        if (!hasUnsavedChanges()) { cancel(); return }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.theme_unsaved_title)
             .setMessage(R.string.theme_unsaved_message)
-            .setPositiveButton(R.string.save) { _, _ -> done() }
+            .setPositiveButton(R.string.save) { _, _ -> saveDraft() }
             .setNeutralButton(R.string.theme_discard) { _, _ -> cancel() }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
@@ -1446,6 +1550,10 @@ class CustomThemeActivity : SettingsUiActivity() {
             Intent().apply { putExtra(RESULT, null as BackgroundResult?) }
         )
         finish()
+    }
+
+    private fun saveDraft() {
+        if (isRandomMode) promptCopyAsCustomTheme() else done()
     }
 
     private fun done() {
@@ -1499,11 +1607,13 @@ class CustomThemeActivity : SettingsUiActivity() {
 
     private fun randomizeInEditor() {
         lifecycleScope.launch {
-            val result = ThemeManager.randomizeTheme()
+            val result = withContext(Dispatchers.Default) {
+                ThemeRandomizer.generateBestRandomTheme(name = ThemeManager.RANDOM_THEME_NAME)
+            }
             theme = result.theme
-            initialThemeSnapshot = theme
             refreshColorPreviews()
             applyThemePreview(theme)
+            recordDraftChange()
             toast(
                 getString(
                     R.string.random_theme_toast,
@@ -1557,6 +1667,21 @@ class CustomThemeActivity : SettingsUiActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         val iconTint = settingsColor(android.R.attr.colorControlNormal)
+        undoMenuItem = menu.item(
+            R.string.layout_editor_undo, R.drawable.ic_baseline_undo_24, iconTint, true
+        ) { restoreEditorState(false) }.apply {
+            MenuItemCompat.setContentDescription(this, getString(R.string.layout_editor_undo))
+        }
+        redoMenuItem = menu.item(
+            R.string.layout_editor_redo, R.drawable.ic_baseline_redo_24, iconTint, true
+        ) { restoreEditorState(true) }.apply {
+            MenuItemCompat.setContentDescription(this, getString(R.string.layout_editor_redo))
+        }
+        saveMenuItem = menu.item(R.string.save, R.drawable.ic_baseline_check_24, iconTint, true) {
+            saveDraft()
+        }.apply {
+            MenuItemCompat.setContentDescription(this, getString(R.string.save))
+        }
         if (isRandomMode) {
             menu.item(R.string.random_theme_generate, R.drawable.ic_random_theme_24, iconTint, true) {
                 randomizeInEditor()
@@ -1574,9 +1699,6 @@ class CustomThemeActivity : SettingsUiActivity() {
             menu.item(R.string.theme_name, R.drawable.ic_baseline_edit_24, iconTint, true) {
                 promptRenameTheme()
             }
-            saveMenuItem = menu.item(R.string.save, R.drawable.ic_baseline_check_24, iconTint, true) {
-                done()
-            }
         }
         refreshSaveButtonState()
         updateScorePreview()
@@ -1591,15 +1713,26 @@ class CustomThemeActivity : SettingsUiActivity() {
         else -> super.onOptionsItemSelected(item)
     }
 
+    private fun deletePendingFile(file: File?, prefix: String) {
+        if (file != null) pendingCacheFile(file.name, prefix)?.delete()
+    }
+
+    private fun deletePendingFiles() {
+        val snapshots = undoHistory + redoHistory + listOfNotNull(currentSnapshot)
+        snapshots.forEach {
+            deletePendingFile(it.pendingCropFile, "cropped")
+            deletePendingFile(it.pendingSrcFile, "source")
+        }
+        deletePendingFile(backgroundStates.pendingCropFile, "cropped")
+        deletePendingFile(backgroundStates.pendingSrcFile, "source")
+    }
+
     override fun onDestroy() {
         unregisterLayoutChangeObserver()
         backgroundLoadGeneration++
         backgroundLoadJob?.cancel()
         previewUi.dispose()
-        if (isFinishing && !saving) {
-            backgroundStates.pendingCropFile?.delete()
-            backgroundStates.pendingSrcFile?.delete()
-        }
+        if (isFinishing && !saving) deletePendingFiles()
         super.onDestroy()
     }
 

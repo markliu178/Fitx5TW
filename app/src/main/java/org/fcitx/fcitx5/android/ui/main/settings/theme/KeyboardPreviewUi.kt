@@ -171,6 +171,7 @@ class KeyboardPreviewUi(override val ctx: Context, val theme: Theme) : Ui {
     private var keyboardWidth = -1
     private var keyboardHeight = -1
     private var sizeScale = 1f
+    private var fillMaxWidth = false
     private lateinit var fakeKeyboardWindow: TextKeyboard
     private var currentTheme: Theme? = null
     private var isUpdatingTheme = false
@@ -541,6 +542,18 @@ class KeyboardPreviewUi(override val ctx: Context, val theme: Theme) : Ui {
             add(fakeInputView, lParams())
         }
 
+        override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+            if (!fillMaxWidth) {
+                super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+                return
+            }
+            val width = View.MeasureSpec.getSize(widthMeasureSpec)
+            super.onMeasure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(intrinsicHeight, View.MeasureSpec.EXACTLY)
+            )
+        }
+
         override fun onAttachedToWindow() {
             super.onAttachedToWindow()
             rebuildToolbarPreview(currentTheme ?: theme)
@@ -595,11 +608,11 @@ class KeyboardPreviewUi(override val ctx: Context, val theme: Theme) : Ui {
     fun recalculateSize() {
         val (baseW, baseH) = keyboardWindowAspectRatio()
         val scale = sizeScale.coerceIn(0.35f, 1f)
-        keyboardWidth = (baseW * scale).toInt().coerceAtLeast(1)
+        keyboardWidth = if (fillMaxWidth) baseW else (baseW * scale).toInt().coerceAtLeast(1)
         keyboardHeight = (baseH * scale).toInt().coerceAtLeast(1)
         fakeKeyboardWindow.updateLayoutParams<ConstraintLayout.LayoutParams> {
             height = keyboardHeight
-            horizontalMargin = keyboardSidePaddingPx
+            horizontalMargin = if (fillMaxWidth) 0 else keyboardSidePaddingPx
         }
         fakeKawaiiBar.updateLayoutParams<ConstraintLayout.LayoutParams> {
             height = barHeight
@@ -607,10 +620,13 @@ class KeyboardPreviewUi(override val ctx: Context, val theme: Theme) : Ui {
         intrinsicWidth = keyboardWidth
         // KawaiiBar height + WindowManager view height
         intrinsicHeight = barHeight + keyboardHeight
-        // extra bottom padding
-        intrinsicHeight += keyboardBottomPaddingPx
+        if (!fillMaxWidth) {
+            // The floating preview keeps the real IME's bottom insets; the editor preview ends
+            // at the keyboard so the following preview labels stay adjacent to it.
+            intrinsicHeight += keyboardBottomPaddingPx
+        }
         // windowInsets navbar padding
-        if (navbarBackground.getValue() == NavbarBackground.Full) {
+        if (!fillMaxWidth && navbarBackground.getValue() == NavbarBackground.Full) {
             ViewCompat.getRootWindowInsets(root)?.also {
                 // IME window has different navbar height when system navigation in "gesture navigation" mode
                 // thus the inset from Activity root window is unreliable
@@ -624,11 +640,18 @@ class KeyboardPreviewUi(override val ctx: Context, val theme: Theme) : Ui {
         }
         // fakeInputView size should match the calculated intrinsic size
         fakeInputView.updateLayoutParams<FrameLayout.LayoutParams> {
-            width = intrinsicWidth
+            width = if (fillMaxWidth) ViewGroup.LayoutParams.MATCH_PARENT else intrinsicWidth
             height = intrinsicHeight
         }
         blurMaskView.markKeyRegionsDirty()
         blurMaskView.invalidate()
+    }
+
+    fun setFillMaxWidth(fill: Boolean) {
+        if (fillMaxWidth == fill) return
+        fillMaxWidth = fill
+        recalculateSize()
+        root.requestLayout()
     }
 
     fun setSizeScale(scale: Float) {
@@ -795,7 +818,7 @@ class KeyboardPreviewUi(override val ctx: Context, val theme: Theme) : Ui {
             fakeInputView.apply {
                 add(fakeKeyboardWindow, lParams(matchConstraints, keyboardHeight) {
                     below(fakeKawaiiBar)
-                    centerHorizontally(keyboardSidePaddingPx)
+                    centerHorizontally(if (fillMaxWidth) 0 else keyboardSidePaddingPx)
                 })
             }
 
