@@ -46,6 +46,9 @@ private val NAVIGATION_FCITX_KEYS = setOf(
     "Left", "Right", "Up", "Down", "Page_Up", "Page_Down", "Home", "End"
 )
 
+/** 小写形式，用于大小写不敏感地匹配 [KeyAction.FcitxKeyAction.act]。 */
+private val NAVIGATION_FCITX_KEYS_LOWER = NAVIGATION_FCITX_KEYS.map { it.lowercase() }.toSet()
+
 private val NAVIGATION_ANDROID_KEYCODES = setOf(
     android.view.KeyEvent.KEYCODE_DPAD_LEFT,
     android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
@@ -1677,7 +1680,9 @@ class TextKeyboard private constructor(
                                 act = action.act.uppercase(),
                                 states = KeyStates(KeyState.Virtual, KeyState.Shift)
                             )
-                            switchCapsState()
+                            // 方向/Home/End 等导航键只是扩展选区，不消费单击 Shift：
+                            // 保持锁定才能连续选字，直到按下字母/空格/退格等真实输入。
+                            if (!isNavigationFcitxKeyAction(action)) switchCapsState()
                         }
                         CapsState.Lock -> {
                             transformed = action.copy(
@@ -1717,9 +1722,13 @@ class TextKeyboard private constructor(
         super.onAction(transformed, source)
         // 方向/Home/End 等联动操作保留 Once 以连续扩展选区；之后的文本、编辑、
         // 复制粘贴、切层等任意其他操作都归位 Shift。Lock 仍保持锁定。
+        // VoiceInputHoldEnd 是空格键抬手的清理信号（空格滑动/光标手势结束时也会发），
+        // 不是文本输入，不能消费掉正在用于选区的 Shift。
         val preserveShiftForNavigation = when (action) {
             is KeyAction.CapsAction -> true
             is KeyAction.SymAction -> action.sym.sym in NAVIGATION_KEYSYMS
+            is KeyAction.FcitxKeyAction -> isNavigationFcitxKeyAction(action)
+            KeyAction.VoiceInputHoldEnd -> true
             is MacroAction -> isPureNavigationMacro(action)
             else -> false
         }
@@ -1885,6 +1894,10 @@ class TextKeyboard private constructor(
         is KeyRef.Fcitx -> ref.code in NAVIGATION_FCITX_KEYS
         is KeyRef.Android -> ref.code in NAVIGATION_ANDROID_KEYCODES
     }
+
+    /** FcitxKeyAction 是否为导航键（方向/Home/End/PageUp/PageDown），大小写不敏感。 */
+    private fun isNavigationFcitxKeyAction(action: KeyAction.FcitxKeyAction): Boolean =
+        action.act.lowercase() in NAVIGATION_FCITX_KEYS_LOWER
 
     private fun tryConsumeMacroCapsLock(): Boolean {
         val service = getService() ?: return false

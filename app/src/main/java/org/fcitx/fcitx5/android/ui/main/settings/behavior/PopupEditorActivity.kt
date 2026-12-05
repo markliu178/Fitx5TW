@@ -557,10 +557,8 @@ class PopupEditorActivity : SettingsUiActivity() {
                     showToast(getString(R.string.popup_editor_key_empty))
                     return@setOnClickListener
                 }
-                if (newKey != currentKey && entries.containsKey(newKey)) {
-                    showToast(getString(R.string.popup_editor_key_exists, newKey))
-                    return@setOnClickListener
-                }
+                // 修改或新增时若按键已存在，直接覆盖原有映射，而不是拒绝保存。
+                val overwritingExisting = newKey != currentKey && entries.containsKey(newKey)
 
                 val positionChanged = originalKey != null && originalKey != newKey
                 val oldPosition = if (positionChanged) {
@@ -576,18 +574,29 @@ class PopupEditorActivity : SettingsUiActivity() {
 
                 // 通知 adapter 数据变化
                 adapter?.let { adapter ->
-                    if (positionChanged && oldPosition >= 0) {
-                        // Key 改变：先删除旧位置，再插入新位置
-                        adapter.notifyItemRemoved(oldPosition)
-                        val newPosition = entries.keys.indexOf(newKey)
-                        adapter.notifyItemInserted(newPosition)
-                    } else if (originalKey == null) {
-                        // 新增条目
-                        val newPosition = entries.keys.indexOf(newKey)
-                        adapter.notifyItemInserted(newPosition)
-                    } else {
-                        // 仅值改变
-                        adapter.notifyItemChanged(oldPosition)
+                    when {
+                        overwritingExisting -> {
+                            // 新键已存在：若是其它按键改名而来，先删除旧键行；
+                            // 已存在的新键行原地更新，避免出现重复行。
+                            if (positionChanged && oldPosition >= 0) adapter.notifyItemRemoved(oldPosition)
+                            val newPosition = entries.keys.indexOf(newKey)
+                            if (newPosition >= 0) adapter.notifyItemChanged(newPosition)
+                        }
+                        positionChanged && oldPosition >= 0 -> {
+                            // Key 改变为一个新键：先删除旧位置，再插入新位置
+                            adapter.notifyItemRemoved(oldPosition)
+                            val newPosition = entries.keys.indexOf(newKey)
+                            adapter.notifyItemInserted(newPosition)
+                        }
+                        originalKey == null -> {
+                            // 新增条目
+                            val newPosition = entries.keys.indexOf(newKey)
+                            adapter.notifyItemInserted(newPosition)
+                        }
+                        else -> {
+                            // 仅值改变
+                            adapter.notifyItemChanged(oldPosition)
+                        }
                     }
                 }
 
