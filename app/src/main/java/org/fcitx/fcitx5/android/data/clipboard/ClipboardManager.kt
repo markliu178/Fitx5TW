@@ -117,6 +117,17 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
         }
     }
 
+    /**
+     * 实时读取系统剪贴板当前内容（不经历史缓存）。
+     *
+     * 「粘贴」应以此为准：用户可能在外部修改过剪贴板，而缓存的 [lastEntry] 可能因监听去重
+     * 或监听器未注册而尚未更新。返回 null 表示当前没有可粘贴的文本 / URI 内容。
+     */
+    fun currentClipboardEntry(): ClipboardEntry? {
+        val clip = clipboardManager.primaryClip ?: return null
+        return ClipboardEntry.fromClipData(clip)
+    }
+
     private suspend fun normalizeEntry(entry: ClipboardEntry): ClipboardEntry {
         if (entry.text.startsWith("content://") || entry.text.startsWith("file://")) {
             // For URI entries (like clipboard images), try to stage the content
@@ -698,7 +709,10 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
          */
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val timestamp = clip.description.timestamp
-            if (timestamp == lastClipTimestamp) return
+            // 0 表示生产者未设置时间戳（常见于第三方 App 写剪贴板），不能用来去重：
+            // 否则第一条 0 时间戳之后，所有后续剪贴板变化都会被当成重复而跳过，
+            // 导致缓存的 lastEntry 与建议条预览长期停留在旧内容。
+            if (timestamp != 0L && timestamp == lastClipTimestamp) return
             lastClipTimestamp = timestamp
         } else {
             val timestamp = System.currentTimeMillis()

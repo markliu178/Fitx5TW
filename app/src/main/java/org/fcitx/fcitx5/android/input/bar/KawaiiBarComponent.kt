@@ -597,7 +597,10 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         }
         ui.clipboardUi.suggestionView.apply {
             setOnClickListener {
-                ClipboardManager.lastEntry?.let {
+                // 粘贴始终以系统剪贴板的实时内容为准，避免缓存的 lastEntry 过期
+                // （例如用户在外部修改过剪贴板但监听尚未刷新）。
+                val entry = ClipboardManager.currentClipboardEntry() ?: ClipboardManager.lastEntry
+                entry?.let {
                     if (it.isUriEntry()) {
                         windowManager.attachWindow(ClipboardWindow(ClipboardCategory.Media))
                     } else {
