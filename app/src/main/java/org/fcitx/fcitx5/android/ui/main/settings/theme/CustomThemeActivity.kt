@@ -1004,8 +1004,19 @@ class CustomThemeActivity : SettingsUiActivity() {
                 below(previewUi.root)
                 centerHorizontally()
             })
-            add(scrollView, lParams {
+            // 上半区（键盘预览 + 预览样本行）与下半区（可滚动设置项）之间的中性分界线。
+            // 预览背景随被编辑主题变化，与下方设置表面色相近时易混淆；用与主题无关的
+            // colorOutlineVariant（随明暗调色板自适应）画一条细线，明确分界且不干扰预览。
+            val previewBodyDivider = view(::View) {
+                setBackgroundColor(settingsColor(com.google.android.material.R.attr.colorOutlineVariant))
+            }
+            add(previewBodyDivider, lParams(matchParent, dp(1)) {
                 below(supplementPreview)
+                startOfParent()
+                endOfParent()
+            })
+            add(scrollView, lParams {
+                below(previewBodyDivider)
                 centerHorizontally()
                 bottomOfParent()
                 topMargin = dp(8)

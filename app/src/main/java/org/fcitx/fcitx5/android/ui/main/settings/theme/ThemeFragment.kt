@@ -23,7 +23,6 @@ import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.ui.main.MainViewModel
 import org.fcitx.fcitx5.android.ui.main.withSettingsPage
-import splitties.dimensions.dp
 import org.fcitx.fcitx5.android.utils.settingsColor
 import splitties.views.backgroundColor
 import splitties.views.dsl.constraintlayout.below
@@ -57,12 +56,11 @@ class ThemeFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View = withSettingsPage(with(requireContext()) {
-        val previewUi = KeyboardPreviewUi(this, ThemeManager.activeTheme).also {
-            this@ThemeFragment.previewUi = it
+        val previewUi = KeyboardPreviewUi(this, ThemeManager.activeTheme).apply {
+            setFillMaxWidth(true)
+            this@ThemeFragment.previewUi = this
         }
         val preview = previewUi.root.apply {
-            scaleX = 0.5f
-            scaleY = 0.5f
             outlineProvider = ViewOutlineProvider.BOUNDS
             elevation = 0f
             tag = "theme_preview_capture"
@@ -90,8 +88,8 @@ class ThemeFragment : Fragment() {
         }.attach()
 
         val previewWrapper = constraintLayout {
-            add(preview, lParams(wrapContent, wrapContent) {
-                topOfParent(dp(-52))
+            add(preview, lParams(matchParent, wrapContent) {
+                topOfParent()
                 startOfParent()
                 endOfParent()
             })
