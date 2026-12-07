@@ -905,7 +905,7 @@ class MacroKey(
         ).apply {
             directionalSwipeLabels = swipeUpLabel != null || swipeDownLabel != null
         },
-    buildBehaviors(tap, swipeUp, swipeDown, swipeLeft, swipeRight, swipe, longPress),
+    buildBehaviors(label, tap, swipeUp, swipeDown, swipeLeft, swipeRight, swipe, longPress),
     // Popup 候选沿用「实际显示的文本」：显式 displayText 优先，未设置时回落到标签文本，
     // 与改动前（label 即显示文本）的候选列表保持一致。
     buildPopup(popup, tap, displayText?.takeIf { it.isNotEmpty() } ?: label, longPress, longPressLabel)
@@ -975,6 +975,7 @@ class MacroKey(
         )
 
         fun buildBehaviors(
+            label: String,
             tap: MacroAction,
             swipeUp: MacroAction?,
             swipeDown: MacroAction?,
@@ -984,7 +985,12 @@ class MacroKey(
             longPress: MacroAction?
         ): Set<Behavior> {
             return buildSet {
-                if (tap.hasExecutableStep()) {
+                // MacroKey 的点击统一按主字符走字母键路径（FcitxKeyAction），这样才能
+                // 复用 Caps、Ctrl/Alt 以及 composing 下的方案 binding；上下左右滑与长按
+                // 仍执行各自宏。空主字符的旧数据才回退到原 tap 宏，避免变成死键。
+                if (label.isNotEmpty()) {
+                    add(Behavior.Press(KeyAction.FcitxKeyAction(label)))
+                } else if (tap.hasExecutableStep()) {
                     add(Behavior.Press(tap))
                 }
                 val executableUp = swipeUp?.takeIf { it.hasExecutableStep() }

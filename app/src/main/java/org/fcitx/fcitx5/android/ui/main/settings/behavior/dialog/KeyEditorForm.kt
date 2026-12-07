@@ -147,7 +147,7 @@ class KeyEditorForm(
 
     private lateinit var typeSpinner: Spinner
     private lateinit var fieldsContainer: LinearLayout
-    private var selectedType: String = "AlphabetKey"
+    private var selectedType: String = "MacroKey"
     private var splitAfterCheckBox: android.widget.CheckBox? = null
 
     private var alphabetMainEdit: EditText? = null
@@ -370,7 +370,7 @@ class KeyEditorForm(
             ?: mutableMapOf()
         selectedType = intent.getStringExtra(EXTRA_FIXED_TYPE)
             ?: keyData["type"] as? String
-            ?: "AlphabetKey"
+            ?: "MacroKey"
         keyData["type"] = selectedType
         // 占位键的「自定义颜色」开关：显式写了 transparent=false 就是开着；此外只要这份
         // 键数据里**本来就有颜色取值**（手写 JSON 的情况，用户可能没写 transparent），
@@ -678,7 +678,7 @@ class KeyEditorForm(
 
             "MacroKey" -> {
                 val labelEdit = uiBuilder.createEditField(
-                    getString(R.string.text_keyboard_layout_key_label),
+                    getString(R.string.text_keyboard_layout_key_main),
                     keyData["label"] as? String ?: ""
                 )
                 val longPressLabelEdit = uiBuilder.createEditField(

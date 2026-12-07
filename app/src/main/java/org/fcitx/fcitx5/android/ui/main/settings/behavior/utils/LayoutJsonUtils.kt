@@ -1564,10 +1564,9 @@ object LayoutJsonUtils {
                 // A MacroKey without a tap action cannot do anything. Skip the key instead of
                 // throwing: the throw used to propagate out of BaseKeyboard.init and crash the
                 // keyboard for a config the editor itself was able to write.
-                val tap = key.tap ?: run {
-                    Log.w(TAG, "Skipping MacroKey without 'tap' action: label=" + key.label)
-                    return null
-                }
+                // MacroKey 的点击现在固定按 label（主字符）走字母键派发；tap 只为兼容
+                // 旧布局与弹窗数据保留，不再要求必须存在。
+                val tap = key.tap ?: MacroAction(emptyList())
                 // label 与 displayText 分别保留：label 始终是标签文本，displayText 只在用户
                 // 显式填写时非空，并优先于 label 参与渲染。空默认值让"未设置"可区分于
                 // "设置了空串"，未设置时才会回落到 label（保留 Shift 大写行为）。
