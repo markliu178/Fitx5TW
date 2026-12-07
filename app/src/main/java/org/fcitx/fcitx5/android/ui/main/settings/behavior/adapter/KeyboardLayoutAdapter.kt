@@ -187,11 +187,13 @@ class KeyboardLayoutAdapter(
             setTextColor(context.settingsColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
         }
         val addKeyButton = EditorUi.icon(context, R.drawable.ic_baseline_plus_24, R.string.text_keyboard_layout_add_key) { }
+        val deleteRowButton = EditorUi.icon(context, R.drawable.ic_baseline_delete_24, R.string.layout_editor_delete_row) { }
         val moveUpButton = EditorUi.icon(context, R.drawable.ic_baseline_arrow_upward_24, R.string.text_keyboard_layout_move_row_up) { }
         val moveDownButton = EditorUi.icon(context, R.drawable.ic_baseline_arrow_downward_24, R.string.text_keyboard_layout_move_row_down) { }
         val editRowButton = EditorUi.icon(context, R.drawable.ic_baseline_more_horiz_24, R.string.layout_editor_row_settings) { }
         header.addView(dragHandle)
         header.addView(rowLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        header.addView(deleteRowButton)
         header.addView(moveUpButton)
         header.addView(moveDownButton)
         header.addView(addKeyButton)
@@ -202,7 +204,7 @@ class KeyboardLayoutAdapter(
         val card = EditorUi.card(context, rowContainer).apply {
             layoutParams = RecyclerView.LayoutParams(-1, -2).apply { bottomMargin = context.dp(12) }
         }
-        val viewHolder = RowViewHolder(card, dragHandle, keysFlow, addKeyButton, moveUpButton, moveDownButton, editRowButton, rowLabel)
+        val viewHolder = RowViewHolder(card, dragHandle, keysFlow, addKeyButton, deleteRowButton, moveUpButton, moveDownButton, editRowButton, rowLabel)
         // Setup listeners for fixed parts (called only once)
         setupRowViewHolder(viewHolder)
         return viewHolder
@@ -257,6 +259,9 @@ class KeyboardLayoutAdapter(
         }
         holder.addKeyButton.setOnClickListener {
             holder.bindingAdapterPosition.takeIf { it in rows.indices }?.let(listener::onAddKeyClick)
+        }
+        holder.deleteRowButton.setOnClickListener {
+            holder.bindingAdapterPosition.takeIf { it in rows.indices }?.let(listener::onDeleteRowClick)
         }
         holder.moveUpButton.setOnClickListener {
             holder.bindingAdapterPosition.takeIf { it in rows.indices }?.let(listener::onMoveRowUpClick)
@@ -782,6 +787,7 @@ class KeyboardLayoutAdapter(
         val dragHandle: View,
         val keysFlow: ViewGroup,
         val addKeyButton: View,
+        val deleteRowButton: View,
         val moveUpButton: View,
         val moveDownButton: View,
         val editButton: View,
