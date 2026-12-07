@@ -231,6 +231,16 @@ class TextKeyboard private constructor(
          */
         private const val MAX_CACHED_KEY_DEF_LAYOUTS = 12
 
+        /** Ctrl 组合中直接交给宿主的标准编辑快捷键（复制/剪切/粘贴/全选/撤销/重做）。 */
+        private val SYSTEM_SHORTCUT_KEYCODES = setOf(
+            KeyEvent.KEYCODE_A,
+            KeyEvent.KEYCODE_C,
+            KeyEvent.KEYCODE_V,
+            KeyEvent.KEYCODE_X,
+            KeyEvent.KEYCODE_Y,
+            KeyEvent.KEYCODE_Z
+        )
+
         /**
          * Cache for parsed KeyDef layouts, to avoid recreating them on every reloadLayout().
          *
@@ -1726,11 +1736,12 @@ class TextKeyboard private constructor(
             updateModifierKeys()
             return
         }
-        // Ctrl/Alt 已锁定：能映射为 Android keyCode 的组合直接发给宿主，保证
-        // Ctrl+C/V/X/A/Z 等系统快捷键可用；无法映射的仍交给引擎处理。
-        if (source == KeyActionListener.Source.Keyboard && (ctrlLocked || altLocked)) {
+        // Ctrl 已锁定：系统级快捷键（复制/粘贴/剪切/全选/撤销/重做）直接发给宿主。
+        // Rime 会把 Ctrl+字母当成普通字母吃进编码，否则宿主永远收不到 Ctrl+C / Ctrl+V。
+        // 其余组合（含 Alt、Ctrl+Alt 及方案自定义组合）仍交给引擎处理。
+        if (source == KeyActionListener.Source.Keyboard && ctrlLocked && !altLocked) {
             val keyCode = comboKeyCode(action)
-            if (keyCode != null) {
+            if (keyCode != null && keyCode in SYSTEM_SHORTCUT_KEYCODES) {
                 getService()?.sendDirectModifierComboKey(keyCode, comboMetaState())
                 ctrlLocked = false
                 altLocked = false
