@@ -1323,8 +1323,8 @@ class TextKeyboard private constructor(
 
     private fun findAllSpecialKeyViews(): SpecialKeyViews {
         val caps = mutableListOf<ImageView>()
-        val ctrl = mutableListOf<TextKeyView>()
-        val alt = mutableListOf<TextKeyView>()
+        val ctrl = mutableListOf<ImageView>()
+        val alt = mutableListOf<ImageView>()
         val backspace = mutableListOf<ImageView>()
         val space = mutableListOf<TextKeyView>()
         val returnKeys = mutableListOf<ImageView>()
