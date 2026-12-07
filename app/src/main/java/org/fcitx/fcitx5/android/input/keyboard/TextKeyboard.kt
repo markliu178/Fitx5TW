@@ -1466,10 +1466,13 @@ class TextKeyboard private constructor(
         val c = act[0]
         if (c == ' ') return KeyEvent.KEYCODE_SPACE
         if (c == '\n') return KeyEvent.KEYCODE_ENTER
-        if (c.isLetterOrDigit()) {
-            val code = KeyEvent.keyCodeFromString(c.uppercaseChar().toString())
-            if (code != KeyEvent.KEYCODE_UNKNOWN) return code
+        if (c.isLetter()) {
+            // 不依赖 KeyEvent.keyCodeFromString("C")：部分 Android 版本只接受
+            // "KEYCODE_C" 形式，裸字母会返回 UNKNOWN，导致 Ctrl+C/V 静默失效。
+            val upper = c.uppercaseChar()
+            if (upper in 'A'..'Z') return KeyEvent.KEYCODE_A + (upper - 'A')
         }
+        if (c in '0'..'9') return KeyEvent.KEYCODE_0 + (c - '0')
         return null
     }
 
@@ -1736,13 +1739,14 @@ class TextKeyboard private constructor(
             updateModifierKeys()
             return
         }
-        // Ctrl 已锁定：系统级快捷键（复制/粘贴/剪切/全选/撤销/重做）直接发给宿主。
-        // Rime 会把 Ctrl+字母当成普通字母吃进编码，否则宿主永远收不到 Ctrl+C / Ctrl+V。
-        // 其余组合（含 Alt、Ctrl+Alt 及方案自定义组合）仍交给引擎处理。
-        if (source == KeyActionListener.Source.Keyboard && ctrlLocked && !altLocked) {
+        // 非 composing 时，Ctrl 系统编辑快捷键直接交给宿主；composing 时必须把
+        // Ctrl/Alt+字母交给引擎，让方案里的 Control+k 等 binding 执行，而不是上屏字母。
+        if (source == KeyActionListener.Source.Keyboard && ctrlLocked && !altLocked &&
+            getService()?.hasComposingInput() == false
+        ) {
             val keyCode = comboKeyCode(action)
             if (keyCode != null && keyCode in SYSTEM_SHORTCUT_KEYCODES) {
-                getService()?.sendDirectModifierComboKey(keyCode, comboMetaState())
+                getService()?.performStandardEditShortcut(keyCode, comboMetaState())
                 ctrlLocked = false
                 altLocked = false
                 if (capsState == CapsState.Once) switchCapsState()

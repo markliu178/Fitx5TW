@@ -1829,6 +1829,24 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     /**
+     * 非 composing 下执行 Ctrl 标准编辑快捷键。复制/剪切/粘贴/全选优先走
+     * InputConnection 的 context menu action，兼容性比依赖宿主处理 Ctrl 键事件更好；
+     * 撤销/重做或 action 不受支持时回退为带 META_CTRL 的按键事件。
+     */
+    fun performStandardEditShortcut(keyCode: Int, metaState: Int) {
+        val connection = currentInputConnection ?: return
+        val contextAction = when (keyCode) {
+            KeyEvent.KEYCODE_A -> android.R.id.selectAll
+            KeyEvent.KEYCODE_C -> android.R.id.copy
+            KeyEvent.KEYCODE_X -> android.R.id.cut
+            KeyEvent.KEYCODE_V -> android.R.id.paste
+            else -> 0
+        }
+        if (contextAction != 0 && connection.performContextMenuAction(contextAction)) return
+        sendDirectModifierComboKey(keyCode, metaState)
+    }
+
+    /**
      * 直接把 Ctrl/Alt(+Shift) 组合作为 Android 按键事件发给宿主，不经过 Rime 引擎。
      *
      * Rime 会把 Ctrl+字母当作普通字母消费，导致 Ctrl+C / Ctrl+V 无法到达编辑器。
@@ -2359,6 +2377,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
      * 读取当前正在输入的预编辑文本。没有预编辑时返回 null，调用方据此回退到
      * 非合成态的滑删行为。
      */
+    /** 是否有尚未上屏的引擎编码；用于决定 Ctrl/Alt 组合交给方案 binding 还是宿主。 */
+    fun hasComposingInput(): Boolean = panelPreedit.isNotEmpty() || composingText.isNotEmpty()
+
     internal fun composingTextSnapshot(): ComposingTextSnapshot? {
         // PreeditMode=No 时拼音显示在面板预编辑里，客户端预编辑恒空；只有
         // ComposingText 模式才用客户端预编辑，避免把 CommitPreview 的候选预览
