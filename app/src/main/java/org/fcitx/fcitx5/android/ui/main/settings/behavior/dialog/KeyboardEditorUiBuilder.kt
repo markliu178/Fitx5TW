@@ -61,7 +61,6 @@ class KeyboardEditorUiBuilder(private val activity: android.content.Context) {
          * subModeSpinnerSelectionMap）。
          */
         val KEY_TYPES = arrayOf(
-            "AlphabetKey",
             "Shift_L",
             "CtrlKey",
             "AltKey",
@@ -82,7 +81,6 @@ class KeyboardEditorUiBuilder(private val activity: android.content.Context) {
          * 仍按位置取 [KEY_TYPES]，外观上完全看不出来。
          */
         val KEY_TYPE_LABELS = arrayOf(
-            R.string.text_keyboard_layout_key_type_alphabet,
             R.string.text_keyboard_layout_key_type_caps,
             R.string.text_keyboard_layout_key_type_ctrl,
             R.string.text_keyboard_layout_key_type_alt,
@@ -150,7 +148,16 @@ class KeyboardEditorUiBuilder(private val activity: android.content.Context) {
         val typeSpinner = MaterialSpinner(activity, cornerRadiusDp = 12).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2)
         }
-        val displayNames = Array(KEY_TYPES.size) { describeKeyType(it) }
+        val currentType = keyData["type"] as? String ?: "MacroKey"
+        // AlphabetKey 不再出现在新建键的类型列表中，但打开旧布局里的 AlphabetKey 时
+        // 必须把它保留在当前选项中，否则 Spinner 会把它误选成列表第一个类型。
+        val availableTypes = if (currentType in KEY_TYPES) KEY_TYPES else arrayOf(currentType) + KEY_TYPES
+        typeSpinner.tag = availableTypes
+        val displayNames = Array(availableTypes.size) { index ->
+            val type = availableTypes[index]
+            val baseIndex = KEY_TYPES.indexOf(type)
+            if (baseIndex >= 0) describeKeyType(baseIndex) else describeLegacyKeyType(type)
+        }
         typeSpinner.adapter = object : ArrayAdapter<String>(activity, android.R.layout.simple_spinner_item, displayNames) {
             private fun label(position: Int, recycled: View?, dropdown: Boolean) =
                 ((recycled as? TextView) ?: TextView(activity)).apply {
@@ -169,8 +176,7 @@ class KeyboardEditorUiBuilder(private val activity: android.content.Context) {
                 label(position, convertView, true)
         }
 
-        val currentType = keyData["type"] as? String ?: "AlphabetKey"
-        val typePosition = KEY_TYPES.indexOf(currentType)
+        val typePosition = availableTypes.indexOf(currentType)
         if (typePosition >= 0) typeSpinner.setSelection(typePosition)
 
         val typeRow = LinearLayout(activity).apply {
@@ -190,6 +196,15 @@ class KeyboardEditorUiBuilder(private val activity: android.content.Context) {
         val type = KEY_TYPES.getOrNull(index) ?: return ""
         val labelRes = KEY_TYPE_LABELS.getOrNull(index)
             ?: return type
+        return activity.getString(R.string.text_keyboard_layout_key_type_format, type, activity.getString(labelRes))
+    }
+
+    /** 已从可选类型中移除、但旧布局仍可能包含的类型。 */
+    private fun describeLegacyKeyType(type: String): String {
+        val labelRes = when (type) {
+            "AlphabetKey" -> R.string.text_keyboard_layout_key_type_alphabet
+            else -> return type
+        }
         return activity.getString(R.string.text_keyboard_layout_key_type_format, type, activity.getString(labelRes))
     }
 

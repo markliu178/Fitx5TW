@@ -403,7 +403,8 @@ class KeyEditorForm(
         if (!lockTypeSelection) {
             typeSpinner.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
-                    val newType = KeyboardEditorUiBuilder.KEY_TYPES[position]
+                    val newType = (typeSpinner.tag as? Array<*>)?.getOrNull(position) as? String
+                        ?: KeyboardEditorUiBuilder.KEY_TYPES[position]
                     if (newType == selectedType) return
                     persistCurrentDraft()
                     selectedType = newType
