@@ -1828,6 +1828,31 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         )
     }
 
+    /**
+     * 直接把 Ctrl/Alt(+Shift) 组合作为 Android 按键事件发给宿主，不经过 Rime 引擎。
+     *
+     * Rime 会把 Ctrl+字母当作普通字母消费，导致 Ctrl+C / Ctrl+V 无法到达编辑器。
+     * 这里用宿主快捷键的标准形态（带 metaState 的 DOWN/UP）直接派发。
+     */
+    fun sendDirectModifierComboKey(keyCode: Int, metaState: Int) {
+        val connection = currentInputConnection ?: return
+        val eventTime = SystemClock.uptimeMillis()
+        val scanCode = getCachedScancode(keyCode)
+        fun event(action: Int) = KeyEvent(
+            eventTime,
+            eventTime,
+            action,
+            keyCode,
+            0,
+            metaState,
+            KeyCharacterMap.VIRTUAL_KEYBOARD,
+            scanCode,
+            KeyEvent.FLAG_SOFT_KEYBOARD or KeyEvent.FLAG_KEEP_TOUCH_MODE
+        )
+        connection.sendKeyEvent(event(KeyEvent.ACTION_DOWN))
+        connection.sendKeyEvent(event(KeyEvent.ACTION_UP))
+    }
+
     public fun sendSimulatedKeyEvent(keyCode: Int, scanCode: Int, action: Int, fromMacro: Boolean = false) {
         val eventTime = SystemClock.uptimeMillis()
         if (action == KeyEvent.ACTION_DOWN) {

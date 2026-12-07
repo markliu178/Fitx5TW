@@ -2736,6 +2736,9 @@ class KeyEditorForm(
         }
         composeOverrideData?.let { newKey["composeOverride"] = toSerializableMap(it) }
         if (composeOverrideEditorMode) {
+            // 保存路径不能只依赖 buildDraftKeyData：合成态子编辑器真正落盘走的是
+            // validateAndSave，这里漏写 mainFontSize 会让字号看起来"设置了但没保存"。
+            appendMainFontSize(newKey)
             newKey["independentColor"] = independentColor
         }
 

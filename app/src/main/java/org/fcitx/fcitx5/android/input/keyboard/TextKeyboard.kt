@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.Drawable
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.View
 import android.widget.ImageView
 import androidx.annotation.Keep
@@ -1296,8 +1297,8 @@ class TextKeyboard private constructor(
 
     data class SpecialKeyViews(
         val caps: List<ImageView>,
-        val ctrl: List<TextKeyView>,
-        val alt: List<TextKeyView>,
+        val ctrl: List<ImageView>,
+        val alt: List<ImageView>,
         val backspace: List<ImageView>,
         val space: List<TextKeyView>,
         val `return`: List<ImageView>
@@ -1321,8 +1322,8 @@ class TextKeyboard private constructor(
         allViews.forEach { view ->
             when (view.tag) {
                 R.id.button_caps -> iconViewOf(view)?.let(caps::add)
-                R.id.button_ctrl -> (view as? TextKeyView)?.let(ctrl::add)
-                R.id.button_alt -> (view as? TextKeyView)?.let(alt::add)
+                R.id.button_ctrl -> iconViewOf(view)?.let(ctrl::add)
+                R.id.button_alt -> iconViewOf(view)?.let(alt::add)
                 R.id.button_backspace -> iconViewOf(view)?.let(backspace::add)
                 R.id.button_space -> (view as? TextKeyView)?.let(space::add)
                 R.id.button_return -> iconViewOf(view)?.let(returnKeys::add)
@@ -1441,6 +1442,36 @@ class TextKeyboard private constructor(
     private fun withLockedModifiers(states: KeyStates): KeyStates =
         if (!ctrlLocked && !altLocked) states
         else KeyStates(states.states or modifierStates())
+
+    /**
+     * Ctrl/Alt 组合直接以 Android 按键事件发给宿主。
+     *
+     * 不能走引擎：Rime 的 speller 会把 Ctrl+字母 当成普通字母吃进编码，宿主永远收不到
+     * Ctrl+C / Ctrl+V。这里只处理能稳定映射到 Android keyCode 的字符键；其余（方向键、
+     * 符号等）仍走引擎，保留方案自定义组合的可能。
+     */
+    private fun comboKeyCode(action: KeyAction): Int? {
+        val act = (action as? KeyAction.FcitxKeyAction)?.act ?: return null
+        if (act.length != 1) return null
+        val c = act[0]
+        if (c == ' ') return KeyEvent.KEYCODE_SPACE
+        if (c == '\n') return KeyEvent.KEYCODE_ENTER
+        if (c.isLetterOrDigit()) {
+            val code = KeyEvent.keyCodeFromString(c.uppercaseChar().toString())
+            if (code != KeyEvent.KEYCODE_UNKNOWN) return code
+        }
+        return null
+    }
+
+    private fun comboMetaState(): Int {
+        var meta = 0
+        if (ctrlLocked) meta = meta or KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+        if (altLocked) meta = meta or KeyEvent.META_ALT_ON or KeyEvent.META_ALT_LEFT_ON
+        if (capsState != CapsState.None) {
+            meta = meta or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        }
+        return meta
+    }
 
     private fun isDisplayCapsOn(): Boolean {
         return capsState != CapsState.None || isSimulatedCapsLockOn()
@@ -1694,6 +1725,19 @@ class TextKeyboard private constructor(
             }
             updateModifierKeys()
             return
+        }
+        // Ctrl/Alt 已锁定：能映射为 Android keyCode 的组合直接发给宿主，保证
+        // Ctrl+C/V/X/A/Z 等系统快捷键可用；无法映射的仍交给引擎处理。
+        if (source == KeyActionListener.Source.Keyboard && (ctrlLocked || altLocked)) {
+            val keyCode = comboKeyCode(action)
+            if (keyCode != null) {
+                getService()?.sendDirectModifierComboKey(keyCode, comboMetaState())
+                ctrlLocked = false
+                altLocked = false
+                if (capsState == CapsState.Once) switchCapsState()
+                updateModifierKeys()
+                return
+            }
         }
         var transformed = action
         when (action) {
@@ -2200,17 +2244,15 @@ class TextKeyboard private constructor(
     }
 
     /**
-     * 更新 Ctrl/Alt 键的锁定外观。锁定态用主题的通用激活前景色并加粗，未锁定时恢复
-     * 普通特殊键文字色。视图可能因换布局/主题重建，统一在收集后与状态变化时调用。
+     * 更新 Ctrl/Alt 键的锁定外观。锁定态用强调色着色，未锁定时恢复普通特殊键图标色。
+     * 视图可能因换布局/主题重建，统一在收集后与状态变化时调用。
      */
     private fun updateModifierKeys() {
-        fun apply(views: List<TextKeyView>, locked: Boolean) {
-            views.forEach { view ->
-                view.mainText.setTextColor(
-                    if (locked) theme.genericActiveForegroundColor else theme.altKeyTextColor
-                )
-                view.mainText.paint.isFakeBoldText = locked
-            }
+        fun apply(views: List<ImageView>, locked: Boolean) {
+            val tint = ColorStateList.valueOf(
+                if (locked) theme.accentKeyBackgroundColor else theme.altKeyTextColor
+            )
+            views.forEach { it.imageTintList = tint }
         }
         apply(specialKeyViews.ctrl, ctrlLocked)
         apply(specialKeyViews.alt, altLocked)

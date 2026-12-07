@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Ctrl 符号：上方折线 + 下方短横，和 Shift 的实心箭头区分开。 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,5.2L4.4,12.8h3.1L12,8.3l4.5,4.5h3.1z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M6,16.2h12v2H6z" />
+</vector>

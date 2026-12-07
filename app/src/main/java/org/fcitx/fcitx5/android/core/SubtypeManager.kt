@@ -31,29 +31,15 @@ object SubtypeManager {
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     fun syncWith(inputMethods: Array<InputMethodEntry>) {
+        // 系统输入法选择器需单行显示 IME 名称（“中州鹅”）。动态注册 subtype 后，
+        // OEM 选择器会显示“子类型名 / IME 名”两行（如“中州韵 / 中州鹅”），
+        // 即便两者同名也仍占两行。应用内已有状态栏方案切换，这里不再向系统注册。
         knownSubtypes.clear()
-        val size = inputMethods.size
-        val subtypes = arrayOfNulls<InputMethodSubtype>(size)
-        val hashCodes = IntArray(size)
-        inputMethods.forEachIndexed { i, im ->
-            val subtype = InputMethodSubtypeBuilder()
-                .setSubtypeId(im.uniqueName.hashCode())
-                .setSubtypeExtraValue(im.uniqueName)
-                .setSubtypeNameOverride(im.displayName)
-                .setSubtypeMode(MODE_KEYBOARD)
-                .setIsAsciiCapable(im.uniqueName == IM_KEYBOARD)
-                .build()
-            val hashCode = subtype.hashCode()
-            subtypes[i] = subtype
-            hashCodes[i] = hashCode
-            knownSubtypes[im.uniqueName] = subtype
-        }
+        // 主动清空旧版本已经注册过的动态 subtype，否则升级后选择器仍是两行。
         val imm = appContext.inputMethodManager
         val imiId = InputMethodUtil.componentName
-        // although this method has been marked as deprecated,
-        // dynamic subtypes have to be "registered" before they can be "enabled"
         @Suppress("DEPRECATION")
-        imm.setAdditionalInputMethodSubtypes(imiId, subtypes)
-        imm.setExplicitlyEnabledInputMethodSubtypes(imiId, hashCodes)
+        imm.setAdditionalInputMethodSubtypes(imiId, arrayOf<InputMethodSubtype>())
+        imm.setExplicitlyEnabledInputMethodSubtypes(imiId, IntArray(0))
     }
 }

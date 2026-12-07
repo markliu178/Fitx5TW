@@ -239,9 +239,8 @@ class CtrlKey(
     shadowColor: Int? = null,
     shadowColorMonet: String? = null
 ) : KeyDef(
-    Appearance.Text(
-        displayText = "Ctrl",
-        textSize = 15f,
+    Appearance.Image(
+        src = R.drawable.ic_ctrl_24,
         percentWidth = percentWidth,
         variant = Variant.Alternative,
         border = Border.Special,
@@ -265,9 +264,8 @@ class AltKey(
     shadowColor: Int? = null,
     shadowColorMonet: String? = null
 ) : KeyDef(
-    Appearance.Text(
-        displayText = "Alt",
-        textSize = 15f,
+    Appearance.Image(
+        src = R.drawable.ic_alt_24,
         percentWidth = percentWidth,
         variant = Variant.Alternative,
         border = Border.Special,
