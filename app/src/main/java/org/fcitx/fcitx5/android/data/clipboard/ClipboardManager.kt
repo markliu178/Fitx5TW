@@ -117,17 +117,6 @@ object ClipboardManager : ClipboardManager.OnPrimaryClipChangedListener,
         }
     }
 
-    /**
-     * 实时读取系统剪贴板当前内容（不经历史缓存）。
-     *
-     * 「粘贴」应以此为准：用户可能在外部修改过剪贴板，而缓存的 [lastEntry] 可能因监听去重
-     * 或监听器未注册而尚未更新。返回 null 表示当前没有可粘贴的文本 / URI 内容。
-     */
-    fun currentClipboardEntry(): ClipboardEntry? {
-        val clip = clipboardManager.primaryClip ?: return null
-        return ClipboardEntry.fromClipData(clip)
-    }
-
     private suspend fun normalizeEntry(entry: ClipboardEntry): ClipboardEntry {
         if (entry.text.startsWith("content://") || entry.text.startsWith("file://")) {
             // For URI entries (like clipboard images), try to stage the content
