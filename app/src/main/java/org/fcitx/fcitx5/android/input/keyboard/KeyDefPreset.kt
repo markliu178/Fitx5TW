@@ -230,6 +230,58 @@ class ShiftKey(
     iconSlot = "keys.capslock.none"
 )
 
+class CtrlKey(
+    percentWidth: Float = 0.1f,
+    textColor: Int? = null,
+    textColorMonet: String? = null,
+    backgroundColor: Int? = null,
+    backgroundColorMonet: String? = null,
+    shadowColor: Int? = null,
+    shadowColorMonet: String? = null
+) : KeyDef(
+    Appearance.Text(
+        displayText = "Ctrl",
+        textSize = 15f,
+        percentWidth = percentWidth,
+        variant = Variant.Alternative,
+        border = Border.Special,
+        viewId = R.id.button_ctrl,
+        textColor = textColor,
+        textColorMonet = textColorMonet,
+        backgroundColor = backgroundColor,
+        backgroundColorMonet = backgroundColorMonet,
+        shadowColor = shadowColor,
+        shadowColorMonet = shadowColorMonet
+    ),
+    setOf(Behavior.Press(KeyAction.ModifierAction(KeyAction.ModifierAction.Modifier.Ctrl)))
+)
+
+class AltKey(
+    percentWidth: Float = 0.1f,
+    textColor: Int? = null,
+    textColorMonet: String? = null,
+    backgroundColor: Int? = null,
+    backgroundColorMonet: String? = null,
+    shadowColor: Int? = null,
+    shadowColorMonet: String? = null
+) : KeyDef(
+    Appearance.Text(
+        displayText = "Alt",
+        textSize = 15f,
+        percentWidth = percentWidth,
+        variant = Variant.Alternative,
+        border = Border.Special,
+        viewId = R.id.button_alt,
+        textColor = textColor,
+        textColorMonet = textColorMonet,
+        backgroundColor = backgroundColor,
+        backgroundColorMonet = backgroundColorMonet,
+        shadowColor = shadowColor,
+        shadowColorMonet = shadowColorMonet
+    ),
+    setOf(Behavior.Press(KeyAction.ModifierAction(KeyAction.ModifierAction.Modifier.Alt)))
+)
+
 class LayoutSwitchKey(
     displayText: String,
     val to: String = "",

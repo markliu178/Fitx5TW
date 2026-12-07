@@ -63,15 +63,14 @@ class KeyboardEditorUiBuilder(private val activity: android.content.Context) {
         val KEY_TYPES = arrayOf(
             "AlphabetKey",
             "Shift_L",
+            "CtrlKey",
+            "AltKey",
             "LayoutSwitchKey",
-            "CommaKey",
             "LanguageKey",
             "SpaceKey",
-            "SymbolKey",
             "ReturnKey",
             "BackspaceKey",
             "NumPadKey",
-            "MiniSpaceKey",
             "PlaceholderKey",
             "MacroKey"
         )
@@ -85,15 +84,14 @@ class KeyboardEditorUiBuilder(private val activity: android.content.Context) {
         val KEY_TYPE_LABELS = arrayOf(
             R.string.text_keyboard_layout_key_type_alphabet,
             R.string.text_keyboard_layout_key_type_caps,
+            R.string.text_keyboard_layout_key_type_ctrl,
+            R.string.text_keyboard_layout_key_type_alt,
             R.string.text_keyboard_layout_key_type_layout_switch,
-            R.string.text_keyboard_layout_key_type_comma,
             R.string.text_keyboard_layout_key_type_language,
             R.string.text_keyboard_layout_key_type_space,
-            R.string.text_keyboard_layout_key_type_symbol,
             R.string.text_keyboard_layout_key_type_return,
             R.string.text_keyboard_layout_key_type_backspace,
             R.string.text_keyboard_layout_key_type_numpad,
-            R.string.text_keyboard_layout_key_type_mini_space,
             R.string.text_keyboard_layout_key_type_placeholder,
             R.string.text_keyboard_layout_key_type_macro
         )

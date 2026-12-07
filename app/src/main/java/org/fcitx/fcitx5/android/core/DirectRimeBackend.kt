@@ -15,6 +15,7 @@ import org.fcitx.fcitx5.android.BuildConfig
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.data.DataManager
 import org.fcitx.fcitx5.android.core.engine.RimeEngineStore
+import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.WanxiangAdvancedFiles
 import org.fcitx.fcitx5.android.data.RimeProfileImportTransaction
 import org.fcitx.fcitx5.android.data.RimeProfileUpdateInstaller
@@ -273,8 +274,14 @@ class DirectRimeBackend(context: Context) : InputEngine {
     private fun refreshSchemas() {
         schemas = Native.schemaEntries().toList().chunked(2).map { it[0] to it[1] }
     }
-    private fun forwardsKeysDirectly(): Boolean = directBootMode ||
-        flags.flags and (CapabilityFlag.Password.flag or CapabilityFlag.Disable.flag) != 0UL
+    /** 密码框默认绕过 Rime 直通英文；用户开启后按普通输入框走中文。 */
+    private fun passwordInputAllowed(): Boolean =
+        AppPrefs.isInitialized() && AppPrefs.getInstance().keyboard.allowPasswordInput.getValue()
+
+    private fun forwardsKeysDirectly(): Boolean {
+        if (directBootMode || flags.has(CapabilityFlag.Disable)) return true
+        return flags.has(CapabilityFlag.Password) && !passwordInputAllowed()
+    }
 
     private fun bindingUsable(value: Snapshot): Boolean = value.ready ||
         // No Chinese schema is expected before first unlock. Direct input still needs the

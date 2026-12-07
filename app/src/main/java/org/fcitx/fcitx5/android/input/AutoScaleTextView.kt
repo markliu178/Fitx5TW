@@ -73,6 +73,22 @@ class AutoScaleTextView @JvmOverloads constructor(
 
     var scaleMode = Mode.None
 
+    /**
+     * 是否按 `\n` 分行绘制。
+     *
+     * 默认关闭，保持按键等单行文字的全部既有行为不变。候选项注释可能带换行，
+     * 打开后按行测量/绘制，宽取最长行、高为行高之和，再按 [scaleMode] 缩放。
+     */
+    var multiLineText: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            needsMeasureText = true
+            needsCalculateTransform = true
+            requestLayout()
+            invalidate()
+        }
+
     // Keep a cached copy of the source text so that drawTextWithSpans can read
     // CharacterStyle spans without re-allocating a String on every draw.
     private var text: CharSequence = ""
@@ -107,11 +123,23 @@ class AutoScaleTextView @JvmOverloads constructor(
                 return bounds.width()
             }
 
-            var width = 0.0f
+            // 多行时宽度取最长的一行；没有换行时与旧的整段求和完全一致。
+            var widest = 0.0f
+            var current = 0.0f
             forEachTextRun(text, paint) { runText, start, end, runPaint ->
-                width += runPaint.measureText(runText, start, end)
+                var segment = start
+                for (i in start until end) {
+                    if (runText[i] == '\n') {
+                        current += runPaint.measureText(runText, segment, i)
+                        if (current > widest) widest = current
+                        current = 0.0f
+                        segment = i + 1
+                    }
+                }
+                current += runPaint.measureText(runText, segment, end)
             }
-            return ceil(width).toInt()
+            if (current > widest) widest = current
+            return ceil(widest).toInt()
         }
     }
 
@@ -208,17 +236,19 @@ class AutoScaleTextView @JvmOverloads constructor(
             val paint = paint
             paint.getFontMetrics(fontMetrics)
             val codePointCount = Character.codePointCount(plainText, 0, plainText.length)
-            if (codePointCount == 1) {
+            val lineCount = if (multiLineText) plainText.count { it == '\n' } + 1 else 1
+            if (codePointCount == 1 && lineCount == 1) {
                 // Keep actual ink bounds for one code point, applying any spans first.
                 forEachTextRun(text, paint) { runText, start, end, runPaint ->
                     runPaint.getTextBounds(runText, start, end, textBounds)
                 }
             } else {
+                val lineHeight = paint.fontSpacing
                 textBounds.set(
                     /* left = */ 0,
                     /* top = */ floor(fontMetrics.top).toInt(),
                     /* right = */ measureTextWidth(text, paint),
-                    /* bottom = */ ceil(fontMetrics.bottom).toInt()
+                    /* bottom = */ ceil(lineHeight * (lineCount - 1) + fontMetrics.bottom).toInt()
                 )
             }
             needsMeasureText = false
@@ -338,10 +368,52 @@ class AutoScaleTextView @JvmOverloads constructor(
     }
 
     private fun drawTextWithSpans(canvas: Canvas, paint: TextPaint) {
+        if (!multiLineText || plainText.indexOf('\n') < 0) {
+            var x = 0f
+            forEachTextRun(text, paint) { runText, start, end, runPaint ->
+                canvas.drawText(runText, start, end, x, 0f, runPaint)
+                x += runPaint.measureText(runText, start, end)
+            }
+            return
+        }
+        val lineHeight = paint.fontSpacing
+        var lineStart = 0
+        var lineIndex = 0
+        while (true) {
+            val newline = plainText.indexOf('\n', lineStart)
+            val lineEnd = if (newline < 0) plainText.length else newline
+            drawTextLine(canvas, paint, lineStart, lineEnd, lineIndex * lineHeight)
+            if (newline < 0) break
+            lineStart = newline + 1
+            lineIndex++
+        }
+    }
+
+    /** 绘制 [start, end) 这一行；保留逐 span 的字体/字号/颜色。 */
+    private fun drawTextLine(
+        canvas: Canvas,
+        paint: TextPaint,
+        start: Int,
+        end: Int,
+        y: Float
+    ) {
+        if (start >= end) return
+        val spanned = text as? Spanned
+        if (spanned == null) {
+            canvas.drawText(plainText, start, end, 0f, y, paint)
+            return
+        }
         var x = 0f
-        forEachTextRun(text, paint) { runText, start, end, runPaint ->
-            canvas.drawText(runText, start, end, x, 0f, runPaint)
-            x += runPaint.measureText(runText, start, end)
+        var position = start
+        while (position < end) {
+            val next = spanned.nextSpanTransition(position, end, CharacterStyle::class.java)
+            val runPaint = TextPaint(paint)
+            spanned.getSpans(position, next, CharacterStyle::class.java).forEach {
+                it.updateDrawState(runPaint)
+            }
+            canvas.drawText(plainText, position, next, x, y, runPaint)
+            x += runPaint.measureText(plainText, position, next)
+            position = next
         }
     }
 

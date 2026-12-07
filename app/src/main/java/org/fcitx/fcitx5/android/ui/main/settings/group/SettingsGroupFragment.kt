@@ -18,6 +18,7 @@ import androidx.preference.PreferenceViewHolder
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.ui.common.PaddingPreferenceFragment
 import org.fcitx.fcitx5.android.ui.main.MainViewModel
+import org.fcitx.fcitx5.android.ui.main.modified.MySwitchPreference
 import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
 import org.fcitx.fcitx5.android.ui.main.settings.search.scrollToPendingPreference
 import org.fcitx.fcitx5.android.utils.lazyRoute
@@ -63,12 +64,31 @@ class SettingsGroupFragment : PaddingPreferenceFragment() {
                     })
                     activeSection = entry.sectionTitle
                 }
-                addPreference(EntryPreference(context, entry.singleLineSummary).apply {
-                    setup(getString(entry.title), entry.summary?.let(::getString), entry.icon) {
-                        launch(entry.action)
-                    }
-                    widgetLayoutResource = R.layout.preference_settings_navigation
-                })
+                val toggle = entry.toggle
+                if (toggle != null) {
+                    addPreference(MySwitchPreference(context).apply {
+                        key = toggle.key
+                        isIconSpaceReserved = false
+                        isSingleLineTitle = false
+                        // 偏好由 ManagedPreference 统一写入，避免框架再写一遍。
+                        isPersistent = false
+                        setIcon(entry.icon)
+                        setTitle(entry.title)
+                        entry.summary?.let { setSummary(it) }
+                        isChecked = toggle.getValue()
+                        setOnPreferenceChangeListener { _, newValue ->
+                            toggle.setValue(newValue as Boolean)
+                            true
+                        }
+                    })
+                } else {
+                    addPreference(EntryPreference(context, entry.singleLineSummary).apply {
+                        setup(getString(entry.title), entry.summary?.let(::getString), entry.icon) {
+                            entry.action?.let { launch(it) }
+                        }
+                        widgetLayoutResource = R.layout.preference_settings_navigation
+                    })
+                }
             }
         }
     }

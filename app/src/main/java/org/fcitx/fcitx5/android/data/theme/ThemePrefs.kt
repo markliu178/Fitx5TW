@@ -256,6 +256,10 @@ class ThemePrefs(sharedPreferences: SharedPreferences) :
     val candidateBarHighlightInset =
         int(R.string.candidate_bar_highlight_inset, "candidate_bar_highlight_inset", 5, 0, 24, "dp")
 
+    /** 预编辑区光标三角形的占位宽度（dp）。 */
+    val preeditCursorWidth =
+        int(R.string.preedit_cursor_width, "preedit_cursor_width", 2, 1, 12, "dp")
+
     enum class PunctuationPosition(override val stringRes: Int) : ManagedPreferenceEnum {
         None(R.string.punctuation_pos_none),
         Bottom(R.string.punctuation_pos_bottom),

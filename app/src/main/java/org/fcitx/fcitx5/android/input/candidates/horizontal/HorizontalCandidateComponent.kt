@@ -14,6 +14,7 @@ import android.content.res.Configuration
 import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.RectShape
 import android.text.style.AbsoluteSizeSpan
+import android.text.style.ScaleXSpan
 import androidx.core.content.ContextCompat
 import androidx.core.text.buildSpannedString
 import androidx.core.text.inSpans
@@ -132,7 +133,11 @@ class HorizontalCandidateComponent :
      */
     private fun candidateItemMinWidth(): Int = context.dp(ITEM_MIN_WIDTH_DP)
 
-    private fun candidateItemHorizontalPadding(): Int = context.dp(ITEM_HORIZONTAL_PADDING_DP)
+    private fun candidateItemHorizontalPadding(): Int =
+        context.dp(itemHorizontalPaddingDp())
+
+    private fun candidateItemVerticalPadding(): Int =
+        context.dp(itemVerticalPaddingDp())
 
     companion object {
         private const val ITEM_MIN_WIDTH_DP = 32
@@ -150,7 +155,24 @@ class HorizontalCandidateComponent :
 
         fun itemMinWidthDp(): Int = ITEM_MIN_WIDTH_DP
 
-        fun itemHorizontalPaddingDp(): Int = ITEM_HORIZONTAL_PADDING_DP
+        /** 上下外间距固定为 [ITEM_HORIZONTAL_PADDING_DP]。 */
+        fun itemVerticalPaddingDp(): Int = ITEM_HORIZONTAL_PADDING_DP
+
+        /**
+         * 左右外间距（「候选项间隔」），读取用户设置，默认 [ITEM_HORIZONTAL_PADDING_DP]。
+         * 真实测量（onCreateViewHolder）与 [predictRowOverflow] 都走这里，保证同口径。
+         */
+        fun itemHorizontalPaddingDp(): Int =
+            if (AppPrefs.isInitialized())
+                AppPrefs.getInstance().keyboard.candidateItemSpacing.getValue()
+            else ITEM_HORIZONTAL_PADDING_DP
+
+        /** 「辅码注释前后距离」像素值；未初始化偏好时为 0。 */
+        fun candidateCommentSpacingPx(context: android.content.Context): Int {
+            if (!AppPrefs.isInitialized()) return 0
+            val dp = AppPrefs.getInstance().keyboard.candidateCommentSpacing.getValue()
+            return if (dp > 0) context.dp(dp) else 0
+        }
 
         /**
          * 高亮边框 ↔ 文字之间的水平间距（dp），由主题配置项「候选栏高亮边距」控制。
@@ -462,6 +484,7 @@ class HorizontalCandidateComponent :
         val candidateSizePx: Float,
         val commentFont: Typeface,
         val commentSizePx: Int,
+        val commentSpacingPx: Int,
     )
 
     private val candidateTextPaint = TextPaint()
@@ -478,7 +501,10 @@ class HorizontalCandidateComponent :
             context.resources.displayMetrics
         )
         val commentSizePx = FontProviders.commentFontSizePx(context)
-        val epoch = CandidateTextEpoch(candidateFont, candidateSizePx, commentFont, commentSizePx)
+        val commentSpacingPx = candidateCommentSpacingPx(context)
+        val epoch = CandidateTextEpoch(
+            candidateFont, candidateSizePx, commentFont, commentSizePx, commentSpacingPx
+        )
         if (epoch != candidateTextEpoch) {
             candidateTextEpoch = epoch
             candidateTextWidthCache.clear()
@@ -493,15 +519,27 @@ class HorizontalCandidateComponent :
                 append(candidate.text)
                 if (candidate.comment.isNotBlank()) {
                     if (candidate.spaceBetweenComment) append('\u2009')
+                    appendCommentGap(commentSpacingPx)
                     inSpans(
                         CustomTypefaceSpan(commentFont),
                         AbsoluteSizeSpan(commentSizePx, false),
                     ) {
                         append(candidate.comment)
                     }
+                    appendCommentGap(commentSpacingPx)
                 }
             }
             AutoScaleTextView.measureTextWidth(text, candidateTextPaint)
+        }
+    }
+
+    /** 与 [CandidateItemUi] 中同名逻辑一致：用拉伸空格精确占位。 */
+    private fun android.text.SpannableStringBuilder.appendCommentGap(gapPx: Int) {
+        if (gapPx <= 0) return
+        val spaceWidth = candidateTextPaint.measureText(" ")
+        if (spaceWidth <= 0f) return
+        inSpans(ScaleXSpan(gapPx / spaceWidth)) {
+            append(' ')
         }
     }
 

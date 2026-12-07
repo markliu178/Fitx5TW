@@ -91,7 +91,9 @@ class TextEditingWindow : InputWindow.ExtendedInputWindow<TextEditingWindow>(Tex
         ui.cutButton.setOnClickListener {
             userSelection = false
             service.currentInputConnection?.performContextMenuAction(android.R.id.cut)
-            service.cancelSelection()
+            // 不再调用 cancelSelection()：编辑器删掉选区后已把光标放到删除点，
+            // 而 cancelSelection() 会按剪切前的旧选区末端重设光标，反向滑动选区时
+            // 就会跳回手势起点（选区开头）。
             service.inputView?.resetShiftOnceAfterEdit()
         }
         ui.copyButton.setOnClickListener {

@@ -164,6 +164,7 @@ class CustomThemeActivity : SettingsUiActivity() {
         ThemeColorEditItem(R.string.theme_color_candidate_text, "Candidate Text", R.string.theme_color_group_candidates, { t: Theme.Custom -> t.candidateTextColor }, { t: Theme.Custom, c: Int -> t.copy(candidateTextColor = c) }),
         ThemeColorEditItem(R.string.theme_color_candidate_label, "Candidate Label", R.string.theme_color_group_candidates, { t: Theme.Custom -> t.candidateLabelColor }, { t: Theme.Custom, c: Int -> t.copy(candidateLabelColor = c) }),
         ThemeColorEditItem(R.string.theme_color_candidate_comment, "Candidate Comment", R.string.theme_color_group_candidates, { t: Theme.Custom -> t.candidateCommentColor }, { t: Theme.Custom, c: Int -> t.copy(candidateCommentColor = c) }),
+        ThemeColorEditItem(R.string.theme_color_preedit_cursor, "Preedit Cursor", R.string.theme_color_group_candidates, { t: Theme.Custom -> t.preeditCursorColor.takeIf { it != 0 } ?: t.keyTextColor }, { t: Theme.Custom, c: Int -> t.copy(preeditCursorColor = c) }),
         ThemeColorEditItem(R.string.theme_color_popup_background, "Popup Background", R.string.theme_color_group_popup, { t: Theme.Custom -> t.popupBackgroundColor }, { t: Theme.Custom, c: Int -> t.copy(popupBackgroundColor = c) }),
         ThemeColorEditItem(R.string.theme_color_popup_text, "Popup Text", R.string.theme_color_group_popup, { t: Theme.Custom -> t.popupTextColor }, { t: Theme.Custom, c: Int -> t.copy(popupTextColor = c) }),
         ThemeColorEditItem(R.string.theme_color_clipboard_entry, "Clipboard Entry", R.string.theme_color_group_popup, { t: Theme.Custom -> t.clipboardEntryColor }, { t: Theme.Custom, c: Int -> t.copy(clipboardEntryColor = c) }),
@@ -218,6 +219,32 @@ class CustomThemeActivity : SettingsUiActivity() {
      * 刻意做成**不可点击**（不加 ripple、不设点击监听）：它只是视觉分隔，
      * 若沿用 [createTextView] 的 `ripple = true`，用户会以为点它有反应。
      */
+    /** 编码区光标「占位宽度」行：直接读写主题设置，随改随生效。 */
+    private fun createCursorWidthRow() = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        val pref = ThemeManager.prefs.preeditCursorWidth
+        val label = createTextView(null).apply {
+            text = getString(R.string.preedit_cursor_width)
+        }
+        addView(label, LinearLayout.LayoutParams(0, wrapContent, 1f))
+        val input = EditText(this@CustomThemeActivity).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setText(pref.getValue().toString())
+            setSelection(text.length)
+            gravity = Gravity.CENTER
+            addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: Editable?, a: Int, b: Int, c: Int) = Unit
+                override fun onTextChanged(s: Editable?, a: Int, b: Int, c: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    val value = s?.toString()?.toIntOrNull() ?: return
+                    if (value in 1..12 && value != pref.getValue()) pref.setValue(value)
+                }
+            })
+        }
+        addView(input, LinearLayout.LayoutParams(dp(72), dp(40)))
+    }
+
     private fun createColorGroupHeader(@StringRes string: Int) = textView {
         setText(string)
         gravity = gravityVerticalCenter
@@ -924,6 +951,13 @@ class CustomThemeActivity : SettingsUiActivity() {
                     label,
                     android.widget.LinearLayout.LayoutParams(matchParent, lineHeight)
                 )
+                // 编码区光标除了颜色，还可在同一分组里调整占位宽度。
+                if (item.titleRes == R.string.theme_color_preedit_cursor) {
+                    groupContainer?.add(
+                        createCursorWidthRow(),
+                        android.widget.LinearLayout.LayoutParams(matchParent, lineHeight)
+                    )
+                }
             }
         }
 

@@ -995,7 +995,7 @@ class KeyEditorForm(
                 }
             }
 
-            "MiniSpaceKey" -> {
+            "CtrlKey", "AltKey", "MiniSpaceKey" -> {
                 if (!disableWeightEditing) {
                     val weightEdit = uiBuilder.createEditField(
                         getString(R.string.text_keyboard_layout_key_weight),
@@ -1060,6 +1060,8 @@ class KeyEditorForm(
             if (selectedType != "PlaceholderKey") renderComposeOverrideEditorEntry()
             for (i in start until fieldsContainer.childCount) fieldsContainer.getChildAt(i).tag = 1
         } else {
+            // 合成态覆盖键也允许单独指定字号；留空则沿用基础键（非合成态）的字号。
+            addMainFontSizeEditor(keyData)
             val start = fieldsContainer.childCount
             renderFollowBaseKeyColorsToggle()
             for (i in start until fieldsContainer.childCount) fieldsContainer.getChildAt(i).tag = 2
@@ -1627,6 +1629,10 @@ class KeyEditorForm(
         }
         fieldsContainer.addView(y.first)
 
+        addMainFontSizeEditor(keyData)
+    }
+
+    private fun addMainFontSizeEditor(keyData: Map<String, Any?>) {
         val size = (keyData["mainFontSize"] as? Number)?.toFloat()?.let {
             if (it % 1f == 0f) it.toInt().toString() else it.toString()
         }.orEmpty()
@@ -1648,6 +1654,10 @@ class KeyEditorForm(
             val value = edit?.text?.toString()?.trim()?.toIntOrNull()
             if (value != null && value != 0) draft[field] = value else draft.remove(field)
         }
+        appendMainFontSize(draft)
+    }
+
+    private fun appendMainFontSize(draft: MutableMap<String, Any?>) {
         val size = mainFontSizeEdit?.text?.toString()?.trim()?.toFloatOrNull()
             ?.takeIf { it in 3f..72f }
         if (size != null) draft["mainFontSize"] = size else draft.remove("mainFontSize")
@@ -2145,7 +2155,7 @@ class KeyEditorForm(
                 }
             }
 
-            "MiniSpaceKey" -> {
+            "CtrlKey", "AltKey", "MiniSpaceKey" -> {
                 if (!disableWeightEditing) {
                     parseWeight(simpleWeightEdit?.text?.toString())?.let { draft["weight"] = it }
                 }
@@ -2181,6 +2191,7 @@ class KeyEditorForm(
         }
         composeOverrideData?.let { draft["composeOverride"] = toSerializableMap(it) }
         if (composeOverrideEditorMode) {
+            appendMainFontSize(draft)
             draft["independentColor"] = independentColor
         }
 
@@ -2691,7 +2702,7 @@ class KeyEditorForm(
                 }
             }
 
-            "MiniSpaceKey" -> {
+            "CtrlKey", "AltKey", "MiniSpaceKey" -> {
                 if (!disableWeightEditing) {
                     parseWeight(simpleWeightEdit?.text?.toString())?.let { newKey["weight"] = it }
                 }

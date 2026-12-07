@@ -722,6 +722,8 @@ class KeyboardLayoutAdapter(
                 (displayText ?: main).ifEmpty { "?" }
             }
             "Shift_L" -> context.getString(R.string.text_keyboard_layout_key_label_caps)
+            "CtrlKey" -> "Ctrl"
+            "AltKey" -> "Alt"
             "LayoutSwitchKey" -> {
                 val label = key["label"] as? String ?: "?123"
                 label

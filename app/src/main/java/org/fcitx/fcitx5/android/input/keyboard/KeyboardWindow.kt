@@ -688,7 +688,8 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(KeyboardWin
         // 方案名或占位的「（不可用）」。数字密码框首屏仍由下面 numericLayoutKey 的 forced
         // 覆盖显示自定义数字盘（forced 优先级高于 passwordDefaultLayout）；切到主文字键盘
         // 后 forced 释放，落到这里的 default 布局，和文本密码框表现一致。
-        val isPasswordField = capFlags.has(CapabilityFlag.Password)
+        val isPasswordField = capFlags.has(CapabilityFlag.Password) &&
+            !AppPrefs.getInstance().keyboard.allowPasswordInput.getValue()
         TextKeyboard.setPasswordDefaultLayout(isPasswordField)
         // A genuinely different editor supersedes a pending voice layout restore; a same-editor
         // restart does not, because the restart may have preserved a corrupted numeric layout

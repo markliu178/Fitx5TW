@@ -4,6 +4,7 @@
  */
 package org.fcitx.fcitx5.android.input.keyboard
 
+import org.fcitx.fcitx5.android.core.KeyState
 import org.fcitx.fcitx5.android.core.KeyStates
 import org.fcitx.fcitx5.android.core.KeySym
 import org.fcitx.fcitx5.android.core.ScancodeMapping
@@ -81,6 +82,16 @@ sealed class KeyAction {
     data class CommitAction(val text: String) : KeyAction()
 
     data class CapsAction(val lock: Boolean) : KeyAction()
+
+    /**
+     * Ctrl/Alt 修饰键的锁定切换。
+     *
+     * Shift 仍沿用 [CapsAction]（它同时承担大小写与 Caps Lock 语义）；Ctrl/Alt 只做
+     * 「点击切换锁定」，锁定后按其它键时以 [KeyState.Ctrl]/[KeyState.Alt] 组合态派发。
+     */
+    data class ModifierAction(val modifier: Modifier) : KeyAction() {
+        enum class Modifier { Ctrl, Alt }
+    }
 
     data object LangSwitchAction : KeyAction()
 

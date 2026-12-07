@@ -61,6 +61,12 @@ sealed class Theme : Parcelable {
     abstract val candidateLabelColor: Int
     abstract val candidateCommentColor: Int
 
+    /**
+     * 预编辑区（编码区）光标三角形的颜色。0 表示沿用主题的普通文字色，
+     * 旧主题没有该字段时也不会丢失光标。
+     */
+    open val preeditCursorColor: Int get() = keyTextColor
+
     abstract val altKeyBackgroundColor: Int
     abstract val altKeyTextColor: Int
 
@@ -115,7 +121,8 @@ sealed class Theme : Parcelable {
         override val clipboardEntryColor: Int,
         override val genericActiveBackgroundColor: Int,
         override val genericActiveForegroundColor: Int,
-        override val waterRippleColor: Int? = null
+        override val waterRippleColor: Int? = null,
+        override val preeditCursorColor: Int = 0
     ) : Theme() {
         @Parcelize
         @Serializable

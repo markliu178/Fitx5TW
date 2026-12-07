@@ -232,7 +232,12 @@ open class HorizontalCandidateViewAdapter(
         // （高亮边框 ↔ 文字，左右）。前者让高亮不再上下贴边，后者保证文字与高亮边框的间距
         // 与候选长短无关。
         ui.configureHighlightSpacing(
-            outerPadding = parent.context.dp(HorizontalCandidateComponent.itemHorizontalPaddingDp()),
+            outerVerticalPadding = parent.context.dp(
+                HorizontalCandidateComponent.itemVerticalPaddingDp()
+            ),
+            outerHorizontalPadding = parent.context.dp(
+                HorizontalCandidateComponent.itemHorizontalPaddingDp()
+            ),
             highlightPadding = parent.context.dp(
                 HorizontalCandidateComponent.candidateHighlightPaddingDp()
             ),

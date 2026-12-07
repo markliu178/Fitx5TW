@@ -381,11 +381,6 @@ abstract class BaseKeyboard(
         }
     }
 
-    /** 只对空格键生效的重绑入口（供 compose 重绑等通用路径调用）。 */
-    private fun refreshSpaceRepeatBinding(view: KeyView) {
-        if (spaceKeys.any { it.keyView === view }) applySpaceRepeatBinding(view)
-    }
-
     private val spaceLongPressChangeListener =
         ManagedPreference.OnChangeListener<SpaceLongPressBehavior> { _, _ ->
             spaceKeys.forEach { entry -> applySpaceRepeatBinding(entry.keyView) }
@@ -1857,10 +1852,14 @@ abstract class BaseKeyboard(
                                         if (countX != 0) {
                                             val sym =
                                                 if (countX > 0) FcitxKeyMapping.FcitxKey_Right else FcitxKeyMapping.FcitxKey_Left
+                                            val keyCode = if (countX > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
                                             if (shiftActive) {
                                                 spaceSelectionSwipeActive = true
-                                                val keyCode = if (countX > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
                                                 getService()?.postSpaceSwipeSelectionDirections(keyCode, countX.absoluteValue)
+                                            } else if (!composing) {
+                                                // 非合成态直接改编辑器选区，绕过引擎转发 DPAD 的额外延迟，
+                                                // 在 MT 管理器等编辑框里更跟手（合成态仍交给引擎维护编码光标）。
+                                                getService()?.postSpaceSwipeCursorDirections(keyCode, countX.absoluteValue)
                                             } else {
                                                 val action = KeyAction.SymAction(KeySym(sym), KeyStates.Virtual)
                                                 repeat(countX.absoluteValue) { onAction(action) }
@@ -1877,10 +1876,12 @@ abstract class BaseKeyboard(
                                         if (countY != 0) {
                                             val sym =
                                                 if (countY > 0) FcitxKeyMapping.FcitxKey_Down else FcitxKeyMapping.FcitxKey_Up
+                                            val keyCode = if (countY > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
                                             if (shiftActive) {
                                                 spaceSelectionSwipeActive = true
-                                                val keyCode = if (countY > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
                                                 getService()?.postSpaceSwipeSelectionDirections(keyCode, countY.absoluteValue)
+                                            } else if (!composing) {
+                                                getService()?.postSpaceSwipeCursorDirections(keyCode, countY.absoluteValue)
                                             } else {
                                                 val action = KeyAction.SymAction(KeySym(sym), KeyStates.Virtual)
                                                 repeat(countY.absoluteValue) { onAction(action) }
@@ -1951,6 +1952,10 @@ abstract class BaseKeyboard(
                 var innerDeleteSteps = 0
                 var innerDeleteText: String? = null
                 var innerDeleteSession = 0L
+                // 非合成态的横向滑删：与「Shift + 空格滑动选区」共用同一套选区步进，
+                // 抬手时再删除选区。经引擎转发 DPAD 的旧路径在 MT 管理器等编辑框里会
+                // 卡顿、跳字，而 Shift 选区本身是流畅的。
+                var backspaceSelectionSwipeActive = false
                 onGestureListener = OnGestureListener { view, event ->
                     when (event.type) {
                         GestureType.Down -> {
@@ -1958,6 +1963,7 @@ abstract class BaseKeyboard(
                             innerDeleteText = null
                             innerDeleteSteps = 0
                             innerDeleteSession = 0L
+                            backspaceSelectionSwipeActive = false
                             // 转发"退格键被按下"给退格边界保护：长按删空抬手后极短时间内
                             // 又开始的新按压是抬手抖动/回弹，不应删掉正文（见
                             // BackspaceBoundaryGuard.onBackspacePressStarted）。
@@ -2017,9 +2023,22 @@ abstract class BaseKeyboard(
                                         true
                                     }
                                 } else {
-                                    onAction(KeyAction.MoveSelectionAction(countX))
-                                    if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view)
-                                    true
+                                    if (!composing) {
+                                        // 非合成态：复用空格键的 Shift 选区步进，抬手再删，
+                                        // 避免 MT 管理器里经引擎滑删的卡顿与跳字。
+                                        backspaceSelectionSwipeActive = true
+                                        val keyCode =
+                                            if (countX < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+                                        getService()?.postSpaceSwipeSelectionDirections(
+                                            keyCode, countX.absoluteValue
+                                        )
+                                        if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view)
+                                        true
+                                    } else {
+                                        onAction(KeyAction.MoveSelectionAction(countX))
+                                        if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view)
+                                        true
+                                    }
                                 }
                             } else false
                         }
@@ -2057,6 +2076,13 @@ abstract class BaseKeyboard(
                                 innerDeleteText = null
                                 innerDeleteSteps = 0
                                 innerDeleteSession = 0L
+                                return@OnGestureListener true
+                            }
+                            if (backspaceSelectionSwipeActive) {
+                                // 非合成态滑删：结束 Shift 选区并删除选中内容。
+                                backspaceSelectionSwipeActive = false
+                                getService()?.postSpaceSwipeSelectionDelete()
+                                getService()?.backspaceBoundaryGuard?.onUserKeyAction()
                                 return@OnGestureListener true
                             }
                             if (
@@ -2130,7 +2156,10 @@ abstract class BaseKeyboard(
             applySpaceLabelOverride(this, activeDef)
             // 空格键的「长按重复输入」在 applyBehaviorPopupBindings 内部按视图重绑
             // （它会先清空 repeat 回调，所以由它自己收尾最稳），这里不再单独调用。
-            applyBehaviorPopupBindings(this, baseline, activeDef.behaviors, activeDef.popup, activeDef.swipeStepDp)
+            applyBehaviorPopupBindings(
+                this, baseline, activeDef.behaviors, activeDef.popup, activeDef.swipeStepDp,
+                spaceKey = activeDef is SpaceKey || activeDef is MiniSpaceKey
+            )
             if (def is BackspaceKey) {
                 // 长按退格进入连删时弹出"上滑清空"提示条；手指滑进提示条区域即清空。
                 // 必须在 applyBehaviorPopupBindings 之后绑定：它会先把这两个回调清空。
@@ -2198,7 +2227,11 @@ abstract class BaseKeyboard(
 
         // First, rebind behaviors on existing views so taps during transition already use new actions.
         updates.forEach { u ->
-            applyBehaviorPopupBindings(u.item.keyView, u.item.baseline, u.activeDef.behaviors, u.activeDef.popup, u.activeDef.swipeStepDp)
+            applyBehaviorPopupBindings(
+                u.item.keyView, u.item.baseline, u.activeDef.behaviors, u.activeDef.popup,
+                u.activeDef.swipeStepDp,
+                spaceKey = u.activeDef is SpaceKey || u.activeDef is MiniSpaceKey
+            )
         }
 
         // Never swap out a view that currently has a finger on it: the old instance owns the
@@ -2227,10 +2260,19 @@ abstract class BaseKeyboard(
 
         updates.forEach { u ->
             applyAppearance(u.item.keyView, u.activeAppearance)
+            // 合成态覆盖键可以单独指定字号；未指定时沿用基础键（非合成态）的字号。
+            (u.item.keyView as? TextKeyView)?.let { textView ->
+                textView.mainFontSizeSp = u.activeDef.mainFontSize ?: u.item.baseDef.mainFontSize
+                textView.setTextScale(currentTextScale)
+            }
             // 合成态切换会把键面文字重置成外观自带的 displayText，自定义空格标签要跟着
             // activeDef 重新落一次（合成态用的是 composeOverride 里的键定义）。
             applySpaceLabelOverride(u.item.keyView, u.activeDef)
-            applyBehaviorPopupBindings(u.item.keyView, u.item.baseline, u.activeDef.behaviors, u.activeDef.popup, u.activeDef.swipeStepDp)
+            applyBehaviorPopupBindings(
+                u.item.keyView, u.item.baseline, u.activeDef.behaviors, u.activeDef.popup,
+                u.activeDef.swipeStepDp,
+                spaceKey = u.activeDef is SpaceKey || u.activeDef is MiniSpaceKey
+            )
         }
 
         // Behaviors were already rebound above, so the held key acts on the new composition
@@ -2358,7 +2400,7 @@ abstract class BaseKeyboard(
         (newView as? TextKeyView)?.let { textView ->
             textView.mainLabelOffsetX = item.baseDef.mainLabelOffsetX
             textView.mainLabelOffsetY = item.baseDef.mainLabelOffsetY
-            textView.mainFontSizeSp = item.baseDef.mainFontSize
+            textView.mainFontSizeSp = def.mainFontSize ?: item.baseDef.mainFontSize
             textView.setTextScale(currentTextScale)
         }
         // createKeyView 已按传入的 activeDef 完成一次布局；覆盖偏移后必须重新应用，
@@ -2768,7 +2810,8 @@ abstract class BaseKeyboard(
         baseline: GestureBaseline,
         behaviors: Set<KeyDef.Behavior>,
         popup: Array<KeyDef.Popup>?,
-        swipeStepDp: Float? = null
+        swipeStepDp: Float? = null,
+        spaceKey: Boolean = false
     ) {
         view.setOnClickListener(null)
         view.setOnLongClickListener(null)
@@ -2784,7 +2827,10 @@ abstract class BaseKeyboard(
         view.swipeThresholdY = baseline.swipeThresholdY
         view.onGestureListener = baseline.onGestureListener
 
-        val interactive = behaviors.isNotEmpty() || !popup.isNullOrEmpty()
+        // 空格键的「重复输入空格」由设置驱动，属于键盘侧能力；即使当前生效的键定义
+        // （例如 compose 覆盖）没有行为/弹窗，也要让空格键保持可用并绑定重复。
+        val spaceRepeatOwnsKey = spaceKey && isSpaceRepeatEnabled()
+        val interactive = behaviors.isNotEmpty() || !popup.isNullOrEmpty() || spaceRepeatOwnsKey
         view.isEnabled = interactive
         view.isClickable = interactive
         if (!interactive) return
@@ -2792,7 +2838,7 @@ abstract class BaseKeyboard(
         // 空格键的「长按重复输入空格」由设置驱动，不写在 KeyDef 的 behaviors 里
         // （那样缓存行会带着旧值，改设置不生效）。方法开头刚清空过 repeat 回调，
         // 这里统一重绑：创建、compose 重绑、行复用之外的路径都经过本方法。
-        refreshSpaceRepeatBinding(view)
+        if (spaceKey) applySpaceRepeatBinding(view)
 
         var hasLongPressBehavior = false
         behaviors.forEach {
@@ -3484,8 +3530,11 @@ abstract class BaseKeyboard(
             "undo" -> ic.performContextMenuAction(android.R.id.undo)
             "redo" -> ic.performContextMenuAction(android.R.id.redo)
         }
-        // 复制/剪切/粘贴后取消选区，避免选区一直悬着。
-        if (action.lowercase() in setOf("copy", "cut", "paste")) {
+        // 复制/粘贴后取消选区，避免选区一直悬着。
+        // 剪切不在这里取消：编辑器删掉选区后会把光标放到删除点，
+        // 而 cancelSelection() 用的是剪切前的旧选区末端，会把光标拽回
+        // 手势起点（反向滑动时就是选区开头）。
+        if (action.lowercase() in setOf("copy", "paste")) {
             service.cancelSelection()
         }
     }

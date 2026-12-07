@@ -244,6 +244,8 @@
     <string name="theme_color_candidate_text">候选文字</string>
     <string name="theme_color_candidate_label">候选序号</string>
     <string name="theme_color_candidate_comment">候选注释</string>
+    <string name="theme_color_preedit_cursor">编码区光标</string>
+    <string name="preedit_cursor_width">编码区光标占位宽度</string>
     <string name="theme_color_key_press_highlight">按键按下高亮</string>
     <string name="theme_color_key_shadow">按键阴影</string>
     <string name="theme_color_water_ripple">水波纹效果</string>
@@ -373,6 +375,8 @@
     <string name="notification_permission_message">没有发送通知的权限，我们无法在一些耗时操作完成时通知您。</string>
     <string name="notification_permission_title">没有通知权限</string>
     <string name="toolbar_num_row_on_password">输入密码时在工具栏上显示数字行</string>
+    <string name="password_input_ime">密码框使用输入法键盘</string>
+    <string name="password_input_ime_summary">关闭时密码框绕过 Rime 直接输入英文；开启后与普通输入框一致，可使用中文候选。</string>
     <string name="space_long_press_behavior">空格键长按行为</string>
     <string name="space_behavior_none">无</string>
     <string name="space_behavior_repeat">重复输入空格（按住连续输入）</string>
@@ -560,6 +564,10 @@
     <string name="candidate_highlight_radius">候选项高亮圆角半径</string>
     <string name="highlight_first_candidate">默认高亮第一个候选</string>
     <string name="highlight_first_candidate_summary">未移动选择时，为默认选中的第一个候选显示高亮底色</string>
+    <string name="candidate_item_spacing">候选项间隔</string>
+    <string name="candidate_item_spacing_summary">每个候选项左右两侧的留白（dp），控制候选排列的紧密程度。</string>
+    <string name="candidate_comment_spacing">辅码注释前后距离</string>
+    <string name="candidate_comment_spacing_summary">候选文字与辅码注释之间、注释之后的额外留白（dp）。</string>
     <string name="show_candidate_index_badge">显示候选项序号角标</string>
     <string name="candidate_index_badge_position">候选项序号角标位置</string>
     <string name="candidate_index_badge_content">候选项序号角标内容</string>
@@ -690,6 +698,8 @@
     <string name="text_keyboard_layout_key_type_format">%1$s / %2$s</string>
     <string name="text_keyboard_layout_key_type_alphabet">字母键</string>
     <string name="text_keyboard_layout_key_type_caps">大小写键</string>
+    <string name="text_keyboard_layout_key_type_ctrl">Ctrl 修饰键（点击锁定）</string>
+    <string name="text_keyboard_layout_key_type_alt">Alt 修饰键（点击锁定）</string>
     <string name="text_keyboard_layout_key_type_layout_switch">切层键</string>
     <string name="text_keyboard_layout_key_type_comma">逗号键</string>
     <string name="text_keyboard_layout_key_type_language">中英文键</string>

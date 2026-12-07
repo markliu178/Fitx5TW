@@ -1286,6 +1286,8 @@ class TextKeyboard private constructor(
 
     private var specialKeyViews: SpecialKeyViews = SpecialKeyViews(
         caps = emptyList(),
+        ctrl = emptyList(),
+        alt = emptyList(),
         backspace = emptyList(),
         space = emptyList(),
         `return` = emptyList()
@@ -1294,6 +1296,8 @@ class TextKeyboard private constructor(
 
     data class SpecialKeyViews(
         val caps: List<ImageView>,
+        val ctrl: List<TextKeyView>,
+        val alt: List<TextKeyView>,
         val backspace: List<ImageView>,
         val space: List<TextKeyView>,
         val `return`: List<ImageView>
@@ -1308,6 +1312,8 @@ class TextKeyboard private constructor(
 
     private fun findAllSpecialKeyViews(): SpecialKeyViews {
         val caps = mutableListOf<ImageView>()
+        val ctrl = mutableListOf<TextKeyView>()
+        val alt = mutableListOf<TextKeyView>()
         val backspace = mutableListOf<ImageView>()
         val space = mutableListOf<TextKeyView>()
         val returnKeys = mutableListOf<ImageView>()
@@ -1315,6 +1321,8 @@ class TextKeyboard private constructor(
         allViews.forEach { view ->
             when (view.tag) {
                 R.id.button_caps -> iconViewOf(view)?.let(caps::add)
+                R.id.button_ctrl -> (view as? TextKeyView)?.let(ctrl::add)
+                R.id.button_alt -> (view as? TextKeyView)?.let(alt::add)
                 R.id.button_backspace -> iconViewOf(view)?.let(backspace::add)
                 R.id.button_space -> (view as? TextKeyView)?.let(space::add)
                 R.id.button_return -> iconViewOf(view)?.let(returnKeys::add)
@@ -1323,6 +1331,8 @@ class TextKeyboard private constructor(
 
         val specialViews = SpecialKeyViews(
             caps = caps,
+            ctrl = ctrl,
+            alt = alt,
             backspace = backspace,
             space = space,
             `return` = returnKeys
@@ -1336,6 +1346,7 @@ class TextKeyboard private constructor(
     
     private fun ensureSpecialKeyViewsInitialized() {
         specialKeyViews = findAllSpecialKeyViews()
+        updateModifierKeys()
         // The key views may have been recreated, so the text-key cache has to be rebuilt too —
         // lazily, on the next read, since not every caller here touches it (see E6).
         textKeysDirty = true
@@ -1415,6 +1426,21 @@ class TextKeyboard private constructor(
         }
 
     private var capsState: CapsState = CapsState.None
+
+    /** Ctrl/Alt 键点击后的锁定状态。下一枚普通键派发组合后自动解除。 */
+    private var ctrlLocked = false
+    private var altLocked = false
+
+    private fun modifierStates(): UInt {
+        var states = KeyState.NoState.state
+        if (ctrlLocked) states = states or KeyState.Ctrl
+        if (altLocked) states = states or KeyState.Alt
+        return states
+    }
+
+    private fun withLockedModifiers(states: KeyStates): KeyStates =
+        if (!ctrlLocked && !altLocked) states
+        else KeyStates(states.states or modifierStates())
 
     private fun isDisplayCapsOn(): Boolean {
         return capsState != CapsState.None || isSimulatedCapsLockOn()
@@ -1660,6 +1686,15 @@ class TextKeyboard private constructor(
     }
 
     override fun onAction(action: KeyAction, source: KeyActionListener.Source) {
+        // Ctrl/Alt 是纯修饰键：点击切换锁定，不向引擎派发单独按键。
+        if (action is KeyAction.ModifierAction && source == KeyActionListener.Source.Keyboard) {
+            when (action.modifier) {
+                KeyAction.ModifierAction.Modifier.Ctrl -> ctrlLocked = !ctrlLocked
+                KeyAction.ModifierAction.Modifier.Alt -> altLocked = !altLocked
+            }
+            updateModifierKeys()
+            return
+        }
         var transformed = action
         when (action) {
             is KeyAction.FcitxKeyAction -> when (source) {
@@ -1691,6 +1726,9 @@ class TextKeyboard private constructor(
                             )
                         }
                     }
+                    (transformed as? KeyAction.FcitxKeyAction)?.let {
+                        transformed = it.copy(states = withLockedModifiers(it.states))
+                    }
                 }
                 KeyActionListener.Source.Popup -> {
                     if (capsState == CapsState.Once) {
@@ -1716,10 +1754,22 @@ class TextKeyboard private constructor(
                 ) {
                     switchCapsState()
                 }
+                if (source == KeyActionListener.Source.Keyboard) {
+                    transformed = action.copy(states = withLockedModifiers(action.states))
+                }
             }
             else -> {}
         }
         super.onAction(transformed, source)
+        // 修饰键自身不解除 Ctrl/Alt；其余任何按键（含方向、宏、编辑动作）派发后归位。
+        if (source == KeyActionListener.Source.Keyboard &&
+            action !is KeyAction.CapsAction &&
+            (ctrlLocked || altLocked)
+        ) {
+            ctrlLocked = false
+            altLocked = false
+            updateModifierKeys()
+        }
         // 方向/Home/End 等联动操作保留 Once 以连续扩展选区；之后的文本、编辑、
         // 复制粘贴、切层等任意其他操作都归位 Shift。Lock 仍保持锁定。
         // VoiceInputHoldEnd 是空格键抬手的清理信号（空格滑动/光标手势结束时也会发），
@@ -2147,6 +2197,23 @@ class TextKeyboard private constructor(
         if (capsState == CapsState.None) return
         capsState = CapsState.None
         refreshCapsPresentation()
+    }
+
+    /**
+     * 更新 Ctrl/Alt 键的锁定外观。锁定态用主题的通用激活前景色并加粗，未锁定时恢复
+     * 普通特殊键文字色。视图可能因换布局/主题重建，统一在收集后与状态变化时调用。
+     */
+    private fun updateModifierKeys() {
+        fun apply(views: List<TextKeyView>, locked: Boolean) {
+            views.forEach { view ->
+                view.mainText.setTextColor(
+                    if (locked) theme.genericActiveForegroundColor else theme.altKeyTextColor
+                )
+                view.mainText.paint.isFakeBoldText = locked
+            }
+        }
+        apply(specialKeyViews.ctrl, ctrlLocked)
+        apply(specialKeyViews.alt, altLocked)
     }
 
     private fun updateCapsButtonIcon() {

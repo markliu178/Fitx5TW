@@ -1074,6 +1074,8 @@ object LayoutJsonUtils {
         val type = when (keyDef) {
             is AlphabetKey -> "AlphabetKey"
             is ShiftKey -> "Shift_L"
+            is CtrlKey -> "CtrlKey"
+            is AltKey -> "AltKey"
             is LayoutSwitchKey -> "LayoutSwitchKey"
             is CommaKey -> "CommaKey"
             is LanguageKey -> "LanguageKey"
@@ -1111,6 +1113,9 @@ object LayoutJsonUtils {
             is ShiftKey -> {
                 json["weight"] = appearance.percentWidth
                 putDirectionalSwipeFieldsForKey(json, keyDef)
+            }
+            is CtrlKey, is AltKey -> {
+                json["weight"] = appearance.percentWidth.takeIf { it != 0.1f }
             }
             is LayoutSwitchKey -> {
                 json["label"] = (appearance as? KeyDef.Appearance.Text)?.displayText
@@ -1406,6 +1411,24 @@ object LayoutJsonUtils {
                 to = key.subLabel ?: "",
                 swipe = directionalLegacyMacro,
                 percentWidth = key.weight ?: 0.15f,
+                textColor = key.textColor,
+                textColorMonet = key.textColorMonet,
+                backgroundColor = key.backgroundColor,
+                backgroundColorMonet = key.backgroundColorMonet,
+                shadowColor = key.shadowColor,
+                shadowColorMonet = key.shadowColorMonet
+            )
+            "CtrlKey" -> CtrlKey(
+                percentWidth = key.weight ?: 0.1f,
+                textColor = key.textColor,
+                textColorMonet = key.textColorMonet,
+                backgroundColor = key.backgroundColor,
+                backgroundColorMonet = key.backgroundColorMonet,
+                shadowColor = key.shadowColor,
+                shadowColorMonet = key.shadowColorMonet
+            )
+            "AltKey" -> AltKey(
+                percentWidth = key.weight ?: 0.1f,
                 textColor = key.textColor,
                 textColorMonet = key.textColorMonet,
                 backgroundColor = key.backgroundColor,

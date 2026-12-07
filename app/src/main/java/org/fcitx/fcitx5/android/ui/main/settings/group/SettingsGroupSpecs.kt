@@ -10,6 +10,8 @@ import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.data.prefs.AppPrefs
+import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
 import org.fcitx.fcitx5.android.ui.main.settings.behavior.FontsetEditorActivity
 import org.fcitx.fcitx5.android.ui.main.settings.behavior.KeyboardGroupFragment
@@ -29,9 +31,11 @@ data class SettingsGroupEntry(
     @StringRes val title: Int,
     @DrawableRes val icon: Int,
     @StringRes val summary: Int? = null,
-    val action: SettingsGroupAction,
+    val action: SettingsGroupAction? = null,
     @StringRes val sectionTitle: Int? = null,
-    val singleLineSummary: Boolean = false
+    val singleLineSummary: Boolean = false,
+    /** 非空时该条目渲染为开关，直接读写对应偏好。 */
+    val toggle: ManagedPreference.PBool? = null
 ) {
     companion object {
         fun route(
@@ -53,6 +57,14 @@ data class SettingsGroupEntry(
             singleLineSummary: Boolean = false
         ) = SettingsGroupEntry(title, icon, summary, SettingsGroupAction.Launch(activityClass),
             sectionTitle, singleLineSummary)
+
+        fun toggle(
+            @StringRes title: Int,
+            @DrawableRes icon: Int,
+            preference: ManagedPreference.PBool,
+            @StringRes summary: Int? = null,
+            @StringRes sectionTitle: Int? = null
+        ) = SettingsGroupEntry(title, icon, summary, null, sectionTitle, false, preference)
     }
 }
 
@@ -110,6 +122,13 @@ object SettingsGroupSpecs {
                         RimeEngineManagerActivity::class.java,
                         R.string.rime_engine_variants_summary,
                         singleLineSummary = true
+                    ),
+                    // 密码框默认绕过 Rime 直接输入英文；打开后按普通输入框走中文候选。
+                    SettingsGroupEntry.toggle(
+                        R.string.password_input_ime,
+                        R.drawable.ic_baseline_keyboard_24,
+                        AppPrefs.getInstance().keyboard.allowPasswordInput,
+                        R.string.password_input_ime_summary
                     ),
                     // 候选栏样式与候选窗口同属「候选」族，两处都留在本组；
                     // 键盘页不再重复挂这一项（同一目标两条路径会让用户怀疑哪个是真的）。

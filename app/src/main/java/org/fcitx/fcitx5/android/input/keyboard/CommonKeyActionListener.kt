@@ -180,7 +180,7 @@ class CommonKeyActionListener :
         val isPasswordField = service.currentInputEditorInfo?.let {
             CapabilityFlags.fromEditorInfo(it).has(CapabilityFlag.Password)
         } ?: false
-        if (isPasswordField) return false
+        if (isPasswordField && !kbdPrefs.allowPasswordInput.getValue()) return false
         if (VoiceInputProviderManager.isProviderId(preferredVoiceInput)) {
             return VoiceInputProviderManager.toggle(
                 service = service,

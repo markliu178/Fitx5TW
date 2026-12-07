@@ -10,6 +10,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.text.style.AbsoluteSizeSpan
+import android.text.style.ScaleXSpan
 import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
@@ -23,6 +24,7 @@ import androidx.core.text.color
 import androidx.core.text.inSpans
 import kotlin.math.abs
 import org.fcitx.fcitx5.android.core.CandidateWord
+import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.input.AutoScaleTextView
@@ -72,7 +74,9 @@ class CandidateItemUi(
         val size = resolveCandidateFontSize()
         appliedTextSizeSp = size
         textSize = size
-        isSingleLine = true
+        isSingleLine = false
+        // 注释里可能带换行；按行绘制并整体缩放，避免换行被压成单行。
+        multiLineText = true
         gravity = gravityCenter
         setTextColor(theme.candidateTextColor)
     }
@@ -151,15 +155,23 @@ class CandidateItemUi(
     /**
      * 配置高亮的间距（单位 px），由水平候选栏的适配器在创建 ViewHolder 时调用。
      *
-     * @param outerPadding 格子边缘 ↔ 高亮之间的外间距（左右、上下）
+     * @param outerVerticalPadding 格子边缘 ↔ 高亮之间的上下外间距
+     * @param outerHorizontalPadding 格子边缘 ↔ 高亮之间的左右外间距（即「候选项间隔」）
      * @param highlightPadding 高亮边框 ↔ 文字之间的间距（左右；上下固定 0）
      *
      * 调用点与 [HorizontalCandidateComponent.predictRowOverflow] 必须取同一份数值
      * （见 [HorizontalCandidateComponent.itemHorizontalPaddingDp] /
      * [HorizontalCandidateComponent.candidateHighlightPaddingDp]）。
      */
-    fun configureHighlightSpacing(outerPadding: Int, highlightPadding: Int) {
-        root.setPadding(outerPadding, outerPadding, outerPadding, outerPadding)
+    fun configureHighlightSpacing(
+        outerVerticalPadding: Int,
+        outerHorizontalPadding: Int,
+        highlightPadding: Int
+    ) {
+        root.setPadding(
+            outerHorizontalPadding, outerVerticalPadding,
+            outerHorizontalPadding, outerVerticalPadding
+        )
         content.setPadding(highlightPadding, 0, highlightPadding, 0)
     }
 
@@ -310,6 +322,7 @@ class CandidateItemUi(
         val commentTypeface = cachedCommentFont ?: FontProviders.resolveCommentTypeface(text.typeface)
         val commentSizePx = FontProviders.commentFontSizePx(ctx)
         renderedCommentSignature = commentTypeface to commentSizePx
+        val commentGapPx = resolveCommentGapPx()
         text.text = buildSpannedString {
             color(fg) {
                 append(candidate.text)
@@ -319,12 +332,38 @@ class CandidateItemUi(
                     // 用窄空格代替普通空格，让注释更贴近正文、一行能多放候选。
                     append('\u2009')
                 }
+                appendCommentGap(commentGapPx)
                 inSpans(CustomTypefaceSpan(commentTypeface), AbsoluteSizeSpan(commentSizePx, false)) {
                     color(altFg) {
                         append(candidate.comment)
                     }
                 }
+                appendCommentGap(commentGapPx)
             }
+        }
+    }
+
+    /** 「辅码注释前后距离」对应的像素值；未初始化偏好时按 0 处理。 */
+    private fun resolveCommentGapPx(): Float {
+        if (!AppPrefs.isInitialized()) return 0f
+        val dp = AppPrefs.getInstance().keyboard.candidateCommentSpacing.getValue()
+        if (dp <= 0) return 0f
+        return ctx.dp(dp).toFloat()
+    }
+
+    /**
+     * 追加一段精确宽度的空白。
+     *
+     * 用普通空格配合 [ScaleXSpan] 拉伸到目标宽度：空格没有字形，只贡献 advance，
+     * 因此能按像素控制「注释前后距离」，且 AutoScaleTextView 的自定义测量/绘制
+     * （会应用 span 的 updateDrawState）能一致地算出宽度。
+     */
+    private fun android.text.SpannableStringBuilder.appendCommentGap(gapPx: Float) {
+        if (gapPx <= 0f) return
+        val spaceWidth = text.paint.measureText(" ")
+        if (spaceWidth <= 0f) return
+        inSpans(ScaleXSpan(gapPx / spaceWidth)) {
+            append(' ')
         }
     }
 }

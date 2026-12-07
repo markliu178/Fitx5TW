@@ -205,6 +205,16 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val inlineSuggestions = switch(R.string.inline_suggestions, "inline_suggestions", true)
         val toolbarNumRowOnPassword =
             switch(R.string.toolbar_num_row_on_password, "toolbar_num_row_on_password", true)
+        /**
+         * 密码框是否按普通输入框处理。关闭时保持旧行为（密码框绕过 Rime 直接输入英文）；
+         * 开启后密码框正常使用中文候选。统计、JS App 与用户词典学习仍按 Password 能力排除。
+         */
+        val allowPasswordInput = switch(
+            R.string.password_input_ime,
+            "allow_password_input",
+            true,
+            R.string.password_input_ime_summary
+        )
         val popupOnKeyPress = switch(R.string.popup_on_key_press, "popup_on_key_press", true)
         val keepLettersUppercase = switch(
             R.string.keep_keyboard_letters_uppercase,
@@ -419,6 +429,24 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             "highlight_first_candidate",
             false,
             R.string.highlight_first_candidate_summary
+        )
+        /** 候选项左右外间距（dp），控制候选排列紧密程度；上下固定。 */
+        val candidateItemSpacing = int(
+            R.string.candidate_item_spacing,
+            "candidate_item_spacing",
+            2,
+            0,
+            16,
+            "dp"
+        )
+        /** 辅码注释前、后的额外留白（dp）。 */
+        val candidateCommentSpacing = int(
+            R.string.candidate_comment_spacing,
+            "candidate_comment_spacing",
+            0,
+            0,
+            16,
+            "dp"
         )
         val showCandidateIndexBadge = switch(
             R.string.show_candidate_index_badge,

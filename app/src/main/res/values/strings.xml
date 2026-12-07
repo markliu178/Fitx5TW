@@ -251,6 +251,8 @@
     <string name="theme_color_candidate_text">Candidate text</string>
     <string name="theme_color_candidate_label">Candidate index</string>
     <string name="theme_color_candidate_comment">Candidate comment</string>
+    <string name="theme_color_preedit_cursor">Preedit cursor</string>
+    <string name="preedit_cursor_width">Preedit cursor width</string>
     <string name="theme_color_key_press_highlight">Key press highlight</string>
     <string name="theme_color_key_shadow">Key shadow</string>
     <string name="theme_color_water_ripple">Ripple effect</string>
@@ -385,6 +387,8 @@
     <string name="notification_permission_message">Without the permission to post notifications, we are not able to notify you when some time-consuming operations are done.</string>
     <string name="notification_permission_title">No Notification Permission</string>
     <string name="toolbar_num_row_on_password">Show number row on toolbar when inputting password</string>
+    <string name="password_input_ime">Use the IME keyboard in password fields</string>
+    <string name="password_input_ime_summary">When off, password fields bypass Rime and type English directly. When on, they behave like normal text fields and can use Chinese candidates.</string>
     <string name="space_long_press_behavior">Space key long press behavior</string>
     <string name="space_behavior_none">None</string>
     <string name="space_behavior_repeat">Repeat space (hold to type spaces)</string>
@@ -571,6 +575,10 @@
     <string name="candidate_highlight_radius">Candidate highlight radius</string>
     <string name="highlight_first_candidate">Highlight first candidate by default</string>
     <string name="highlight_first_candidate_summary">Show the highlight background on the first candidate until the selection is moved</string>
+    <string name="candidate_item_spacing">Candidate item spacing</string>
+    <string name="candidate_item_spacing_summary">Horizontal padding on each side of a candidate item (dp).</string>
+    <string name="candidate_comment_spacing">Auxiliary comment spacing</string>
+    <string name="candidate_comment_spacing_summary">Extra space before and after an auxiliary comment (dp).</string>
     <string name="show_candidate_index_badge">Show candidate index badges</string>
     <string name="candidate_index_badge_position">Candidate index badge position</string>
     <string name="candidate_index_badge_content">Candidate index badge content</string>
@@ -703,6 +711,8 @@
     <string name="text_keyboard_layout_key_type_format">%1$s / %2$s</string>
     <string name="text_keyboard_layout_key_type_alphabet">letter key</string>
     <string name="text_keyboard_layout_key_type_caps">case switch (Shift/Caps)</string>
+    <string name="text_keyboard_layout_key_type_ctrl">Ctrl modifier (click to lock)</string>
+    <string name="text_keyboard_layout_key_type_alt">Alt modifier (click to lock)</string>
     <string name="text_keyboard_layout_key_type_layout_switch">switch keyboard layout/layer</string>
     <string name="text_keyboard_layout_key_type_comma">comma</string>
     <string name="text_keyboard_layout_key_type_language">Chinese/Latin switch</string>

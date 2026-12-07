@@ -181,12 +181,15 @@ object SettingsSearchIndex {
         R.string.toolbar_height_percent to "toolbar_height_percent",
         R.string.inline_suggestions to "inline_suggestions",
         R.string.toolbar_num_row_on_password to "toolbar_num_row_on_password",
+        R.string.password_input_ime to "allow_password_input",
 
         /* 键盘 · 候选栏样式 */
         R.string.horizontal_candidate_style to "horizontal_candidate_style",
         R.string.horizontal_candidate_overflow_scroll to
             "horizontal_candidate_overflow_scroll",
         R.string.highlight_first_candidate to "highlight_first_candidate",
+        R.string.candidate_item_spacing to "candidate_item_spacing",
+        R.string.candidate_comment_spacing to "candidate_comment_spacing",
         R.string.show_candidate_index_badge to "show_candidate_index_badge",
         R.string.candidate_index_badge_position to "candidate_index_badge_position",
         R.string.candidate_index_badge_content to "candidate_index_badge_content",
@@ -303,6 +306,11 @@ object SettingsSearchIndex {
             R.string.rime_engine_variants_title, P_INPUT,
             listOf("rime engine", "引擎变体", "引擎切换", "librime", "so", "插件引擎"),
             activityClass = org.fcitx.fcitx5.android.ui.main.settings.im.RimeEngineManagerActivity::class.java
+        ),
+        SettingsSearchEntry(
+            R.string.password_input_ime, P_INPUT,
+            listOf("password", "密码", "mima", "密码框", "密码输入", "password field"),
+            route = groupRoute(SettingsGroupSpecs.ID_INPUT)
         ),
 
 
@@ -761,6 +769,16 @@ object SettingsSearchIndex {
         SettingsSearchEntry(
             R.string.highlight_first_candidate, P_INPUT,
             listOf("highlight", "高亮", "gaoliang", "第一个候选"),
+            route = keyboard(CANDIDATE)
+        ),
+        SettingsSearchEntry(
+            R.string.candidate_item_spacing, P_INPUT,
+            listOf("candidate spacing", "候选项间隔", "候选间距", "候选排列", "紧密"),
+            route = keyboard(CANDIDATE)
+        ),
+        SettingsSearchEntry(
+            R.string.candidate_comment_spacing, P_INPUT,
+            listOf("comment spacing", "注释距离", "辅码注释", "注释前后", "comment"),
             route = keyboard(CANDIDATE)
         ),
         SettingsSearchEntry(

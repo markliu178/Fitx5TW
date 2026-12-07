@@ -5,11 +5,13 @@
 package org.fcitx.fcitx5.android.input.preedit
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Rect
 import android.os.SystemClock
 import android.graphics.drawable.ShapeDrawable
-import android.graphics.drawable.shapes.RectShape
+import android.graphics.drawable.shapes.Shape
 import android.text.Spanned
 import android.text.SpannedString
 import android.text.style.DynamicDrawableSpan
@@ -21,6 +23,7 @@ import androidx.annotation.ColorInt
 import androidx.core.text.buildSpannedString
 import org.fcitx.fcitx5.android.core.FcitxEvent
 import org.fcitx.fcitx5.android.data.theme.Theme
+import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.input.bar.ContinuousCornerGeometry
 import org.fcitx.fcitx5.android.input.bar.PreeditShapeDrawable
 import org.fcitx.fcitx5.android.input.font.FontProviders
@@ -41,14 +44,39 @@ open class PreeditUi(
     private val onStatusHintPresented: (Long, Long) -> Unit = { _, _ -> }
 ) : Ui {
 
-    class CursorSpan(ctx: Context, @ColorInt color: Int, metrics: Paint.FontMetricsInt) :
-        DynamicDrawableSpan() {
-        private val drawable = ShapeDrawable(RectShape()).apply {
+    /**
+     * 预编辑区的三角光标（同文风格）：右侧为尖端，左侧贴住插入点。
+     *
+     * 宽度由「编码区光标占位宽度」控制，颜色由主题的「编码区光标」控制；
+     * 高度沿用当前字体度量，字号变化时随 [cursorSpanSignature] 重建。
+     */
+    class CursorSpan(
+        @ColorInt color: Int,
+        metrics: Paint.FontMetricsInt,
+        widthPx: Int
+    ) : DynamicDrawableSpan() {
+        private val drawable = ShapeDrawable(TriangleShape()).apply {
             paint.color = color
-            setBounds(0, metrics.ascent, ctx.dp(1), metrics.bottom)
+            setBounds(0, metrics.ascent, widthPx.coerceAtLeast(1), metrics.bottom)
         }
 
         override fun getDrawable() = drawable
+    }
+
+    /** 底边贴左、尖端朝右的实心三角形，尺寸取自 ShapeDrawable 的 bounds。 */
+    private class TriangleShape : Shape() {
+        private val path = Path()
+
+        override fun draw(canvas: Canvas, paint: Paint) {
+            val w = width.toFloat().coerceAtLeast(1f)
+            val h = height.toFloat().coerceAtLeast(1f)
+            path.reset()
+            path.moveTo(0f, 0f)
+            path.lineTo(0f, h)
+            path.lineTo(w, h / 2f)
+            path.close()
+            canvas.drawPath(path, paint)
+        }
     }
 
     /**
@@ -57,10 +85,24 @@ open class PreeditUi(
      */
     private var cursorSpanCache: CursorSpan? = null
 
+    /** 颜色 / 宽度 / 高度的组合，任一变化都要重建光标形状。 */
+    private var cursorSpanSignature: Triple<Int, Int, Int>? = null
+
+    private fun resolveCursorSpan(): CursorSpan {
+        val metrics = upView.paint.fontMetricsInt
+        // 0 表示主题未单独设置，沿用普通文字色（旧主题兼容）。
+        val color = theme.preeditCursorColor.takeIf { it != 0 } ?: theme.keyTextColor
+        val widthPx = ctx.dp(ThemeManager.prefs.preeditCursorWidth.getValue()).coerceAtLeast(1)
+        val signature = Triple(color, widthPx, metrics.bottom - metrics.ascent)
+        cursorSpanCache?.let { if (cursorSpanSignature == signature) return it }
+        return CursorSpan(color, metrics, widthPx).also {
+            cursorSpanCache = it
+            cursorSpanSignature = signature
+        }
+    }
+
     private val cursorSpan: CursorSpan
-        get() = cursorSpanCache
-            ?: CursorSpan(ctx, theme.keyTextColor, upView.paint.fontMetricsInt)
-                .also { cursorSpanCache = it }
+        get() = resolveCursorSpan()
 
     /**
      * [applyConfiguredFont] 最近一次应用到的字体数据版本号

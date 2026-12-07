@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="button_caps" type="id"/>
+    <item name="button_ctrl" type="id"/>
+    <item name="button_alt" type="id"/>
     <item name="button_backspace" type="id"/>
     <item name="button_lang" type="id"/>
     <item name="button_space" type="id"/>

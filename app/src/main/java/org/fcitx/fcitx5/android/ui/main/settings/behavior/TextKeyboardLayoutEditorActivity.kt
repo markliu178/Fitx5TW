@@ -4561,6 +4561,8 @@ class TextKeyboardLayoutEditorActivity : SettingsUiActivity() {
                 (displayText ?: main).ifEmpty { "?" }
             }
             "Shift_L" -> getString(R.string.text_keyboard_layout_key_label_caps)
+            "CtrlKey" -> "Ctrl"
+            "AltKey" -> "Alt"
             "LayoutSwitchKey" -> key["label"] as? String ?: "?123"
             "CommaKey" -> ","
             "LanguageKey" -> getString(R.string.text_keyboard_layout_key_label_lang)
