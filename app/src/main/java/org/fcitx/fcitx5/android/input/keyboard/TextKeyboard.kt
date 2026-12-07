@@ -1433,8 +1433,8 @@ class TextKeyboard private constructor(
 
     private fun modifierStates(): UInt {
         var states = KeyState.NoState.state
-        if (ctrlLocked) states = states or KeyState.Ctrl
-        if (altLocked) states = states or KeyState.Alt
+        if (ctrlLocked) states = states or KeyState.Ctrl.state
+        if (altLocked) states = states or KeyState.Alt.state
         return states
     }
 

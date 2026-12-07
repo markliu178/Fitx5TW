@@ -234,8 +234,8 @@ class CustomThemeActivity : SettingsUiActivity() {
             setSelection(text.length)
             gravity = Gravity.CENTER
             addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: Editable?, a: Int, b: Int, c: Int) = Unit
-                override fun onTextChanged(s: Editable?, a: Int, b: Int, c: Int) = Unit
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
                 override fun afterTextChanged(s: Editable?) {
                     val value = s?.toString()?.toIntOrNull() ?: return
                     if (value in 1..12 && value != pref.getValue()) pref.setValue(value)
