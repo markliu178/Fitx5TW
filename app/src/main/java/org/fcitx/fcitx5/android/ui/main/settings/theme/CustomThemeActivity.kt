@@ -223,6 +223,8 @@ class CustomThemeActivity : SettingsUiActivity() {
     private fun createCursorWidthRow() = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
+        // 大字号/大字体缩放下输入框要能撑高，固定行高会把数字和下划线裁掉。
+        minimumHeight = dp(48)
         val pref = ThemeManager.prefs.preeditCursorWidth
         val label = createTextView(null).apply {
             text = getString(R.string.preedit_cursor_width)
@@ -233,6 +235,7 @@ class CustomThemeActivity : SettingsUiActivity() {
             setText(pref.getValue().toString())
             setSelection(text.length)
             gravity = Gravity.CENTER
+            setSingleLine(true)
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
@@ -242,7 +245,7 @@ class CustomThemeActivity : SettingsUiActivity() {
                 }
             })
         }
-        addView(input, LinearLayout.LayoutParams(dp(72), dp(40)))
+        addView(input.apply { minimumHeight = dp(40) }, LinearLayout.LayoutParams(dp(72), wrapContent))
     }
 
     private fun createColorGroupHeader(@StringRes string: Int) = textView {
@@ -955,7 +958,7 @@ class CustomThemeActivity : SettingsUiActivity() {
                 if (item.titleRes == R.string.theme_color_preedit_cursor) {
                     groupContainer?.add(
                         createCursorWidthRow(),
-                        android.widget.LinearLayout.LayoutParams(matchParent, lineHeight)
+                        android.widget.LinearLayout.LayoutParams(matchParent, wrapContent)
                     )
                 }
             }

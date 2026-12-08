@@ -38,6 +38,7 @@ import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestionsRequest
 import android.view.inputmethod.InlineSuggestionsResponse
+import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodSubtype
 import android.widget.FrameLayout
 import android.widget.inline.InlinePresentationSpec
@@ -1142,6 +1143,14 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         val editorInfo = currentInputEditorInfo
         val type = editorInfo.inputType and InputType.TYPE_MASK_CLASS
         val variation = editorInfo.inputType and InputType.TYPE_MASK_VARIATION
+        // 光标纵向移动在边界处改用文本编辑键收口：直接发 DPAD_UP/DOWN 时，编辑框
+        // 没有上一行/下一行可走就会把它交给焦点导航（浏览器网址栏最容易触发）。
+        if (!selecting &&
+            (keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN)
+        ) {
+            moveCursorVerticallyByLine(keyCode, ic, editorInfo)
+            return
+        }
         if (type == InputType.TYPE_NULL ||
             type == InputType.TYPE_CLASS_TEXT && variation == InputType.TYPE_TEXT_VARIATION_URI
         ) {
@@ -1187,18 +1196,46 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 }
                 // target < 0：光标已在文本最前端，保持不动。
             }
-            KeyEvent.KEYCODE_DPAD_UP -> {
-                // 偏移 0 一定在第一行：此时 DPAD_UP 会被编辑框交给焦点导航导致失焦，直接跳过。
-                // 以编辑器的真实文本为准（跟踪值可能在快速连击时滞后）。
-                if (ic.getTextBeforeCursor(1, 0)?.isEmpty() == true) return
-                sendDownUpKeyEvents(keyCode)
-            }
-            KeyEvent.KEYCODE_DPAD_DOWN -> {
-                // 文本末尾一定在最后一行：此时 DPAD_DOWN 同样会逃逸编辑框，跳过
-                if (ic.getTextAfterCursor(1, 0)?.isEmpty() == true) return
-                sendDownUpKeyEvents(keyCode)
-            }
         }
+    }
+
+    /**
+     * 按行移动光标，并在首/末行改用 [KeyEvent.KEYCODE_MOVE_HOME]/[KeyEvent.KEYCODE_MOVE_END] 收口。
+     *
+     * 直接发 `DPAD_UP/DOWN` 时，编辑框在没有上一行/下一行可移动的情况下会返回未处理，
+     * Android 随即把它当作焦点导航（浏览器网址栏、单行输入框最明显）。这里：
+     * - 单行编辑框（含网址栏）：上下滑分别等价于文本开头/末尾，不再发 DPAD；
+     * - 多行编辑框：用有界文本探测判断光标前/后是否还有换行，没有就说明已在首/末行，
+     *   用 MOVE_HOME/MOVE_END 停在该行行首/行尾；有换行才发 DPAD 移到相邻行。
+     *
+     * 探测上限 [VERTICAL_LINE_PROBE_CHARS]：超长单行会退化为停在本行行尾，
+     * 但仍不会触发焦点导航。
+     */
+    private fun moveCursorVerticallyByLine(
+        keyCode: Int,
+        ic: InputConnection,
+        editorInfo: EditorInfo
+    ) {
+        val down = keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+        val multiLine = editorInfo.inputType and InputType.TYPE_TEXT_FLAG_MULTI_LINE != 0
+        if (!multiLine) {
+            sendDownUpKeyEvents(
+                if (down) KeyEvent.KEYCODE_MOVE_END else KeyEvent.KEYCODE_MOVE_HOME
+            )
+            return
+        }
+        val adjacent = if (down) {
+            ic.getTextAfterCursor(VERTICAL_LINE_PROBE_CHARS, 0)
+        } else {
+            ic.getTextBeforeCursor(VERTICAL_LINE_PROBE_CHARS, 0)
+        }
+        if (adjacent != null && !adjacent.contains('\n')) {
+            sendDownUpKeyEvents(
+                if (down) KeyEvent.KEYCODE_MOVE_END else KeyEvent.KEYCODE_MOVE_HOME
+            )
+            return
+        }
+        sendDownUpKeyEvents(keyCode)
     }
 
     fun commitText(text: String, cursor: Int = -1) {
@@ -2897,5 +2934,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     companion object {
         const val DefaultHighlightColor = 0x66008577 // material_deep_teal_500 with alpha 0.4
         const val DeleteSurroundingFlag = "org.fcitx.fcitx5.android.DELETE_SURROUNDING"
+
+        /** 判断光标前后是否还有换行时的探测长度（UTF-16 单位）。 */
+        private const val VERTICAL_LINE_PROBE_CHARS = 512
     }
 }

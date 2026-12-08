@@ -95,7 +95,9 @@ class ThemeFragment : Fragment() {
             })
             add(tabLayout, lParams(matchParent, wrapContent) {
                 centerHorizontally()
-                bottomOfParent()
+                // 必须接在预览键盘下方：贴底会让标签栏压在键盘最后一行上，
+                // 预览容器也会按键盘高度收口，看起来像键盘变形、底部按键缺失。
+                below(preview)
             })
             backgroundColor = settingsColor(com.google.android.material.R.attr.colorSurfaceContainer)
             elevation = 0f
