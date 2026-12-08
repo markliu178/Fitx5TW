@@ -1952,10 +1952,6 @@ abstract class BaseKeyboard(
                 var innerDeleteSteps = 0
                 var innerDeleteText: String? = null
                 var innerDeleteSession = 0L
-                // 非合成态的横向滑删：与「Shift + 空格滑动选区」共用同一套选区步进，
-                // 抬手时再删除选区。经引擎转发 DPAD 的旧路径在 MT 管理器等编辑框里会
-                // 卡顿、跳字，而 Shift 选区本身是流畅的。
-                var backspaceSelectionSwipeActive = false
                 onGestureListener = OnGestureListener { view, event ->
                     when (event.type) {
                         GestureType.Down -> {
@@ -1963,7 +1959,6 @@ abstract class BaseKeyboard(
                             innerDeleteText = null
                             innerDeleteSteps = 0
                             innerDeleteSession = 0L
-                            backspaceSelectionSwipeActive = false
                             // 转发"退格键被按下"给退格边界保护：长按删空抬手后极短时间内
                             // 又开始的新按压是抬手抖动/回弹，不应删掉正文（见
                             // BackspaceBoundaryGuard.onBackspacePressStarted）。
@@ -2023,22 +2018,9 @@ abstract class BaseKeyboard(
                                         true
                                     }
                                 } else {
-                                    if (!composing) {
-                                        // 非合成态：复用空格键的 Shift 选区步进，抬手再删，
-                                        // 避免 MT 管理器里经引擎滑删的卡顿与跳字。
-                                        backspaceSelectionSwipeActive = true
-                                        val keyCode =
-                                            if (countX < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
-                                        getService()?.postSpaceSwipeSelectionDirections(
-                                            keyCode, countX.absoluteValue
-                                        )
-                                        if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view)
-                                        true
-                                    } else {
-                                        onAction(KeyAction.MoveSelectionAction(countX))
-                                        if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view)
-                                        true
-                                    }
+                                    onAction(KeyAction.MoveSelectionAction(countX))
+                                    if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view)
+                                    true
                                 }
                             } else false
                         }
@@ -2076,13 +2058,6 @@ abstract class BaseKeyboard(
                                 innerDeleteText = null
                                 innerDeleteSteps = 0
                                 innerDeleteSession = 0L
-                                return@OnGestureListener true
-                            }
-                            if (backspaceSelectionSwipeActive) {
-                                // 非合成态滑删：结束 Shift 选区并删除选中内容。
-                                backspaceSelectionSwipeActive = false
-                                getService()?.postSpaceSwipeSelectionDelete()
-                                getService()?.backspaceBoundaryGuard?.onUserKeyAction()
                                 return@OnGestureListener true
                             }
                             if (

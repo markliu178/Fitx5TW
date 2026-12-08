@@ -1393,20 +1393,6 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         endSpaceSwipeSelection()
     }
 
-    /**
-     * 退格滑删（非合成态）抬手：先释放本次手势按住的 Shift，再删除选中内容。
-     * 与空格划动选区共用同一套按键序列，保证在 MT 管理器等编辑框里同样流畅。
-     */
-    fun postSpaceSwipeSelectionDelete() = postFcitxJob {
-        endSpaceSwipeSelection()
-        jsAppInputConnection?.let {
-            (it as? JsAppInputConnection)?.deleteSelection()
-            return@postFcitxJob
-        }
-        // 直接提交空串替换当前选区：不依赖 selection 跟踪值是否已跟上刚才的方向键。
-        currentInputConnection?.commitText("", 1)
-    }
-
     /** 空格滑动选区开始：持续按住 Shift，直到同一手势抬手。 */
     private fun beginSpaceSwipeSelection() {
         if (spaceSwipeSelectionActive) return
