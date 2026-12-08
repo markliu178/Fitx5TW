@@ -9,8 +9,8 @@ import java.io.File
 
 class DirectBootLayoutStoreTest {
     @get:Rule val temp = TemporaryFolder()
-    private val original = """{"default":[[{"type":"AlphabetKey","main":"a"}]]}"""
-    private val replacement = """{"default":[[{"type":"AlphabetKey","main":"b"}]]}"""
+    private val original = """{"default":[[{"type":"MacroKey","label":"a","tap":{"macro":[]}}]]}"""
+    private val replacement = """{"default":[[{"type":"MacroKey","label":"b","tap":{"macro":[]}}]]}"""
     private fun destination() = File(temp.root, "de/TextKeyboardLayout.json")
 
     @Test fun commentedLayoutsUseTheSameParserAsTheKeyboard() {

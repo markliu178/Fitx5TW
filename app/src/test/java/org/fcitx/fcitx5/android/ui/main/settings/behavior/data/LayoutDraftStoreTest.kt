@@ -138,11 +138,11 @@ class LayoutDraftStoreTest {
     @Test
     fun writeReturnsNameAndKeepsPayloadOutOfIt() {
         val store = store()
-        val json = """{"default":[[{"type":"AlphabetKey","main":"q"}]]}"""
+        val json = """{"default":[[{"type":"MacroKey","label":"q","tap":{"macro":[]}}]]}"""
         val name = store.write(json)
         assertNotNull("a writable dir yields a snapshot name", name)
         val safeName = name!!
-        assertFalse("the name must not embed the draft", safeName.contains("AlphabetKey"))
+        assertFalse("the name must not embed the draft", safeName.contains("MacroKey"))
         assertTrue("a file name, not a payload", safeName.length < 64)
         assertEquals(json, store.read())
     }

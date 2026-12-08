@@ -32,8 +32,8 @@ class DirectBootLayoutSyncTest {
     private val root get() = context.getExternalFilesDir(null)!!
     private val config get() = File(root, "config")
     private val destination get() = File(context.createDeviceProtectedStorageContext().filesDir, "layout.json")
-    private val first = """{"default":[[{"type":"AlphabetKey","main":"a"}]]}"""
-    private val second = """{"default":[[{"type":"AlphabetKey","main":"b"}]]}"""
+    private val first = """{"default":[[{"type":"MacroKey","label":"a","tap":{"macro":[]}}]]}"""
+    private val second = """{"default":[[{"type":"MacroKey","label":"b","tap":{"macro":[]}}]]}"""
 
     private open class TestProvider(private val directory: File?) : ConfigProvider {
         override fun textKeyboardLayoutFile() = directory?.let { File(it, "TextKeyboardLayout.json") }

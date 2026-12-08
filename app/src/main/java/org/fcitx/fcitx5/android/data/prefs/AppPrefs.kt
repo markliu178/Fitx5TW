@@ -334,7 +334,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
                 "keyboard_bottom_padding_landscape",
                 0,
                 0,
-                100,
+                133,
                 "dp"
             )
             keyboardBottomPadding = primary

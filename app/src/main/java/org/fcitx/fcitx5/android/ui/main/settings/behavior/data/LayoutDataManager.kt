@@ -1034,20 +1034,6 @@ class LayoutDataManager(private val context: Context) {
         }
 
         when (type) {
-            "AlphabetKey" -> {
-                val main = key["main"] as? String
-                val alt = key["alt"] as? String
-                if (main.isNullOrBlank()) {
-                    errors.add("布局 \"$layoutName\" 第 ${rowIndex + 1} 行第 ${keyIndex + 1} 个键 (AlphabetKey) 缺少 main 字段")
-                } else if (main.length != 1) {
-                    errors.add("布局 \"$layoutName\" 第 ${rowIndex + 1} 行第 ${keyIndex + 1} 个键 (AlphabetKey) 的 main 字段必须是单个字符")
-                }
-                if (alt.isNullOrBlank()) {
-                    errors.add("布局 \"$layoutName\" 第 ${rowIndex + 1} 行第 ${keyIndex + 1} 个键 (AlphabetKey) 缺少 alt 字段")
-                } else if (alt.length != 1) {
-                    errors.add("布局 \"$layoutName\" 第 ${rowIndex + 1} 行第 ${keyIndex + 1} 个键 (AlphabetKey) 的 alt 字段必须是单个字符")
-                }
-            }
             "LayoutSwitchKey", "SymbolKey" -> {
                 val label = key["label"] as? String
                 if (label.isNullOrBlank()) {

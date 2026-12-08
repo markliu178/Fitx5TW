@@ -15,7 +15,7 @@ class LayoutKeyColorsTest {
     @Test fun `ordinary special accent and alt-foreground keys follow current theme variants`() {
         val colors = LayoutKeyColors()
         for (theme in listOf(light, dark)) {
-            assertEquals(theme.keyBackgroundColor, colors.background(mapOf("type" to "AlphabetKey"), theme))
+            assertEquals(theme.keyBackgroundColor, colors.background(mapOf("type" to "MacroKey"), theme))
             assertEquals(theme.keyTextColor, colors.foreground(mapOf("type" to "MacroKey"), theme))
             assertEquals(theme.altKeyBackgroundColor, colors.background(mapOf("type" to "BackspaceKey"), theme))
             assertEquals(theme.accentKeyBackgroundColor, colors.background(mapOf("type" to "ReturnKey"), theme))
@@ -28,7 +28,7 @@ class LayoutKeyColorsTest {
 
     @Test fun `theme references stay dynamic and take priority over stored static colors`() {
         val colors = LayoutKeyColors()
-        val key = mapOf("type" to "AlphabetKey", "backgroundColorMonet" to "theme:accentKeyBackgroundColor", "backgroundColor" to 1)
+        val key = mapOf("type" to "MacroKey", "backgroundColorMonet" to "theme:accentKeyBackgroundColor", "backgroundColor" to 1)
         assertEquals(light.accentKeyBackgroundColor, colors.background(key, light))
         assertEquals(dark.accentKeyBackgroundColor, colors.background(key, dark))
     }

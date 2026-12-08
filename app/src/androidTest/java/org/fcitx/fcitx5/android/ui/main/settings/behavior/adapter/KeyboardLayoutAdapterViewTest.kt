@@ -40,16 +40,16 @@ class KeyboardLayoutAdapterViewTest {
                     assertTrue(key.isEnabled)
                     assertEquals(1f, key.alpha, 0f)
                     assertNull(key.tag)
-                    assertEquals(row[i]["main"], key.text.toString())
+                    assertEquals(row[i]["label"], key.text.toString())
                     assertFalse(key === holder.addKeyButton || key === holder.moveUpButton || key === holder.moveDownButton)
                 }
             }
             bindAndCheck()
-            row.add(mutableMapOf("type" to "AlphabetKey", "main" to "q"))
+            row.add(mutableMapOf("type" to "MacroKey", "label" to "q"))
             bindAndCheck()
             val first = holder.keysFlow.getChildAt(0)
-            row.add(mutableMapOf("type" to "AlphabetKey", "main" to "w"))
-            row.add(mutableMapOf("type" to "AlphabetKey", "main" to "e"))
+            row.add(mutableMapOf("type" to "MacroKey", "label" to "w"))
+            row.add(mutableMapOf("type" to "MacroKey", "label" to "e"))
             bindAndCheck()
             assertSame(first, holder.keysFlow.getChildAt(0))
             row.removeAt(0)
@@ -61,7 +61,7 @@ class KeyboardLayoutAdapterViewTest {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
             val context = ContextThemeWrapper(instrumentation.targetContext, R.style.Theme_FcitxSettings_System_Light)
-            val rows = MutableList(3) { mutableListOf(mutableMapOf<String, Any?>("type" to "AlphabetKey", "main" to "a")) }
+            val rows = MutableList(3) { mutableListOf(mutableMapOf<String, Any?>("type" to "MacroKey", "label" to "a")) }
             val adapter = KeyboardLayoutAdapter(context, rows, NoOpListener)
             val holder = adapter.onCreateViewHolder(FrameLayout(context), 0) as KeyboardLayoutAdapter.RowViewHolder
             fun check(position: Int, up: Boolean, down: Boolean) {
@@ -76,7 +76,7 @@ class KeyboardLayoutAdapterViewTest {
             check(2, true, false)
             rows.removeAt(2); rows.removeAt(1)
             check(0, false, false)
-            rows.add(mutableListOf(mutableMapOf("type" to "AlphabetKey", "main" to "b")))
+            rows.add(mutableListOf(mutableMapOf("type" to "MacroKey", "label" to "b")))
             check(0, false, true)
         }
     }

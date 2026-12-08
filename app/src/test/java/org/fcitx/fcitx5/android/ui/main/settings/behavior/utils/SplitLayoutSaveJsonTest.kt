@@ -33,21 +33,21 @@ class SplitLayoutSaveJsonTest {
     private fun rows(vararg ids: String): MutableList<MutableList<MutableMap<String, Any?>>> =
         mutableListOf(
             mutableListOf(
-                mutableMapOf<String, Any?>("type" to "AlphabetKey", "main" to ids.first())
+                mutableMapOf<String, Any?>("type" to "MacroKey", "label" to ids.first())
             )
         )
 
     /** 从保存结果里取某个布局元素。 */
     private fun layoutOf(json: JsonObject, name: String): JsonElement = json[name]!!
 
-    /** 一个子布局层里的行集合内容（取首个按键的 main 作为可辨认的标记）。 */
+    /** 一个子布局层里的行集合内容（取首个按键的 label 作为可辨认的标记）。 */
     private fun marker(element: JsonElement?): String? =
         LayoutVariantResolver.rowsArrayOf(element)
             ?.firstOrNull()
             ?.let { it as? JsonArray }
             ?.firstOrNull()
             ?.let { it as? JsonObject }
-            ?.get("main")
+            ?.get("label")
             ?.let { (it as? JsonPrimitive)?.content }
 
     private fun containerOf(json: JsonObject, name: String): JsonObject =

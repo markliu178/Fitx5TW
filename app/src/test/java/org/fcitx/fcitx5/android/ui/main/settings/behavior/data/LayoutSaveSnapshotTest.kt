@@ -17,13 +17,13 @@ import org.robolectric.annotation.Config
 class LayoutSaveSnapshotTest {
     @get:Rule val temp = TemporaryFolder()
     private fun manager() = LayoutDataManager(appContext).apply {
-        entries["default"] = mutableListOf(mutableListOf(mutableMapOf("type" to "AlphabetKey", "main" to "a", "alt" to "!")))
+        entries["default"] = mutableListOf(mutableListOf(mutableMapOf("type" to "MacroKey", "label" to "a", "altLabel" to "!")))
     }
     @Test fun editsAfterCaptureStayDirtyAndNeverEnterTheSavedBaseline() {
         val manager = manager()
         val file = temp.newFile()
         val snapshot = manager.captureSaveSnapshot()
-        manager.entries.getValue("default")[0][0]["main"] = "b"
+        manager.entries.getValue("default")[0][0]["label"] = "b"
         assertTrue(snapshot.saveToFile(file))
         manager.acceptSavedSnapshot(snapshot)
         assertTrue(file.readText().contains("\"a\""))

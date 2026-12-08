@@ -375,8 +375,12 @@ abstract class BaseKeyboard(
         }
         view.repeatEnabled = true
         view.onRepeatListener = { currentView ->
+            // 合成态长按空格：第一次重复负责「上屏候选」，之后不能再继续输出空格，
+            // 否则会变成「上屏候选 + 输出若干空格」。发送前读取状态，发送后立即打断。
+            val wasComposing = getService()?.hasComposingInput() == true
             // 与空格键的 Behavior.Press 发同一个 keysym，保证重复出来的就是普通空格。
             onAction(KeyAction.SymAction(KeySym(FcitxKeyMapping.FcitxKey_space)))
+            if (wasComposing) view.stopRepeat()
             if (hapticOnRepeat) InputFeedbacks.hapticFeedback(currentView)
         }
     }
@@ -1262,11 +1266,9 @@ abstract class BaseKeyboard(
     // 偶数行（数字行、QWERTY 顶行 10 键）本就能对半分，不受影响；含空格的行走 bridge
     // 分支、中缝由空格承担，也跳过。
     //
-    // 「能产出字符」覆盖两类键：
-    // - AlphabetKey：内置与 JSON 自定义布局的字母键（见 LayoutJsonUtils.createKeyDef）。
-    // - MacroKey：当 tap 宏是**纯字符/文本输出**（仅 Text/Tap 步，无 layer_switch、edit、
-    //   app_action、shortcut 等有状态/修饰步）时才算——这样"全 MacroKey 自定义布局"里只敲
-    //   字符的键也能复制，而换层、退格之类的功能宏键不会被误复制到两侧。
+    // 「能产出字符」只看 MacroKey：当 tap 宏是**纯字符/文本输出**（仅 Text/Tap 步，无
+    // layer_switch、edit、app_action、shortcut 等有状态/修饰步）时才算——这样只敲字符的
+    // 键也能复制，而换层、退格之类的功能宏键不会被误复制到两侧。
 
     /**
      * 分体用的行集合：对满足条件的奇数字符行复制中间键。按 [source] 实例身份记忆并返回
@@ -1308,7 +1310,6 @@ abstract class BaseKeyboard(
 
     /** 该键在分体时是否可安全地两侧各放一枚（产出同一字符、与位置/状态无关）。 */
     private fun isSplitDuplicatableKey(def: KeyDef): Boolean = when (def) {
-        is AlphabetKey -> true
         is MacroKey -> def.tap.isPureCharacterOutput()
         else -> false
     }
@@ -1819,6 +1820,8 @@ abstract class BaseKeyboard(
                 // Track the locked swipe direction to avoid conflicting gestures
                 var swipeDirectionLocked: SwipeAxis? = null
                 var spaceSelectionSwipeActive = false
+                // Shift+空格滑动选区的净步数：终点回到起点（净 0）时抬手消费单击 Shift。
+                var spaceSelectionNetSteps = 0
                 onGestureListener = OnGestureListener { view, event ->
                     // 每次事件都重读开关：设置里切换后无需重建键盘即可生效，且复用的
                     // 缓存行也不会拿着旧模式的判断继续跑。
@@ -1855,6 +1858,7 @@ abstract class BaseKeyboard(
                                             val keyCode = if (countX > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
                                             if (shiftActive) {
                                                 spaceSelectionSwipeActive = true
+                                                spaceSelectionNetSteps += if (countX > 0) countX else -countX
                                                 getService()?.postSpaceSwipeSelectionDirections(keyCode, countX.absoluteValue)
                                             } else if (!composing) {
                                                 // 非合成态直接改编辑器选区，绕过引擎转发 DPAD 的额外延迟，
@@ -1879,6 +1883,7 @@ abstract class BaseKeyboard(
                                             val keyCode = if (countY > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
                                             if (shiftActive) {
                                                 spaceSelectionSwipeActive = true
+                                                spaceSelectionNetSteps += if (countY > 0) countY else -countY
                                                 getService()?.postSpaceSwipeSelectionDirections(keyCode, countY.absoluteValue)
                                             } else if (!composing) {
                                                 getService()?.postSpaceSwipeCursorDirections(keyCode, countY.absoluteValue)
@@ -1903,7 +1908,11 @@ abstract class BaseKeyboard(
                             if (spaceSelectionSwipeActive) {
                                 spaceSelectionSwipeActive = false
                                 getService()?.postSpaceSwipeSelectionEnd()
+                                // 净位移为 0 说明选区终点回到起点，等同一次点击：
+                                // 一并消费单击 Shift，避免锁定状态留在键盘上。
+                                if (spaceSelectionNetSteps == 0) consumeShiftOnce()
                             }
+                            spaceSelectionNetSteps = 0
                             // Reset direction lock on finger up
                             swipeDirectionLocked = null
                             onAction(KeyAction.VoiceInputHoldEnd)
@@ -3927,6 +3936,14 @@ abstract class BaseKeyboard(
      * 其它键才归位（见 TextKeyboard.onAction 对 FcitxKeyAction 的处理）。
      */
     protected open fun isShiftActive(): Boolean = false
+
+    /**
+     * 消费一次单击 Shift（[TextKeyboard] 的 `capsState == Once`）。
+     *
+     * 空格滑动选区结束时若净位移为 0（终点回到起点），效果等同于一次点击，
+     * 需要把用于选区的 Shift 归位，避免锁定状态残留。
+     */
+    protected open fun consumeShiftOnce() {}
 
     /**
      * 长按重复的这次退格是否会被退格边界保护吞掉——是则不触发按键反馈（震动）。

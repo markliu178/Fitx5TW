@@ -24,7 +24,7 @@ class LayoutAuxBarSharingTest {
     private fun manager() = LayoutDataManager(ContextWrapper(null))
 
     private fun rows() = mutableListOf(mutableListOf(mutableMapOf<String, Any?>(
-        "type" to "AlphabetKey", "main" to "Q"
+        "type" to "MacroKey", "label" to "Q"
     )))
 
     @Test

@@ -103,7 +103,9 @@ class KeyboardStatisticsTest {
     }
 
     @Test fun labelsUseKeyNamesAndNeverExpandMacroContentsOrDecorations() {
-        assertEquals("a", KeyboardStatisticsLayout.label(AlphabetKey("A", "!", displayText = "Custom cap")))
+        assertEquals("a", KeyboardStatisticsLayout.label(
+            MacroKey(label = "A", tap = MacroAction(listOf(MacroStep.Tap(listOf(KeyRef.Fcitx("A"))))))
+        ))
         assertEquals("Space", KeyboardStatisticsLayout.label(SpaceKey()))
         assertEquals("Backspace", KeyboardStatisticsLayout.label(BackspaceKey()))
         assertEquals("Enter", KeyboardStatisticsLayout.label(ReturnKey()))

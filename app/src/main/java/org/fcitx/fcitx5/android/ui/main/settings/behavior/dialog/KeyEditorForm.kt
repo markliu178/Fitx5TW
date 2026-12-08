@@ -100,7 +100,7 @@ class KeyEditorForm(
             while (row.parent is View && row.parent !== fieldsContainer) row = row.parent as View
             row.tag = section
         }
-        listOf(alphabetWeightEdit, layoutSwitchWeightEdit, symbolWeightEdit, macroWeightEdit,
+        listOf(layoutSwitchWeightEdit, symbolWeightEdit, macroWeightEdit,
             simpleWeightEdit, placeholderWeightEdit, mainOffsetXEdit, mainOffsetYEdit,
             mainFontSizeEdit).forEach { sectionFor(it, 2) }
         listOf(nonMacroSwipeLabelEdit, nonMacroSwipeUpLabelEdit, nonMacroSwipeDownLabelEdit,
@@ -149,15 +149,6 @@ class KeyEditorForm(
     private lateinit var fieldsContainer: LinearLayout
     private var selectedType: String = "MacroKey"
     private var splitAfterCheckBox: android.widget.CheckBox? = null
-
-    private var alphabetMainEdit: EditText? = null
-    private var alphabetAltEdit: EditText? = null
-    private var alphabetWeightEdit: EditText? = null
-    private var alphabetDisplayTextSimpleEdit: EditText? = null
-    private var alphabetDisplayTextModeSpecific = false
-    private var alphabetDisplayTextSimpleValue = ""
-    private val alphabetDisplayTextModeItems = mutableListOf<KeyboardEditorUiBuilder.DisplayTextItem>()
-    private val alphabetDisplayTextRowBindings = mutableListOf<KeyboardEditorUiBuilder.DisplayTextRowBinding>()
 
     private var layoutSwitchLabelEdit: EditText? = null
     private var layoutSwitchTargetSpinner: Spinner? = null
@@ -260,7 +251,7 @@ class KeyEditorForm(
             monetKey = "altTextColorMonet",
             labelRes = R.string.text_keyboard_layout_key_alt_text_color,
             themeColorGetter = { it.altKeyTextColor },
-            supportedTypes = setOf("AlphabetKey", "MacroKey")
+            supportedTypes = setOf("MacroKey")
         ),
         EditableColorField(
             customKey = "backgroundColor",
@@ -433,11 +424,6 @@ class KeyEditorForm(
 
         fieldsContainer.removeAllViews()
         splitAfterCheckBox = null
-        alphabetMainEdit = null
-        alphabetAltEdit = null
-        alphabetWeightEdit = null
-        alphabetDisplayTextSimpleEdit = null
-        alphabetDisplayTextRowBindings.clear()
         layoutSwitchLabelEdit = null
         layoutSwitchTargetSpinner = null
         layoutSwitchWeightEdit = null
@@ -484,17 +470,6 @@ class KeyEditorForm(
         initDisplayText(
             keyData,
             isEditingSubModeLayout,
-            currentSubModeLabel
-        ) { modeSpecific, simpleValue, items ->
-            alphabetDisplayTextModeSpecific = modeSpecific
-            alphabetDisplayTextSimpleValue = simpleValue
-            alphabetDisplayTextModeItems.clear()
-            alphabetDisplayTextModeItems.addAll(items)
-        }
-
-        initDisplayText(
-            keyData,
-            isEditingSubModeLayout,
             currentSubModeLabel,
             labelTextKey = "displayText"
         ) { modeSpecific, simpleValue, items ->
@@ -505,54 +480,6 @@ class KeyEditorForm(
         }
 
         when (selectedType) {
-            "AlphabetKey" -> {
-                val mainEdit = uiBuilder.createEditField(
-                    getString(R.string.text_keyboard_layout_key_main),
-                    keyData["main"] as? String ?: ""
-                )
-                val altEdit = uiBuilder.createEditField(
-                    getString(R.string.text_keyboard_layout_key_alt),
-                    keyData["alt"] as? String ?: ""
-                )
-                fieldsContainer.addView(mainEdit.first)
-                fieldsContainer.addView(altEdit.first)
-                if (!disableWeightEditing) {
-                    val weightEdit = uiBuilder.createEditField(
-                        getString(R.string.text_keyboard_layout_key_weight),
-                        (keyData["weight"] as? Number)?.toString() ?: ""
-                    )
-                    fieldsContainer.addView(weightEdit.first)
-                    alphabetWeightEdit = weightEdit.second
-                }
-
-                val displayTextContainer = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                }
-                fieldsContainer.addView(displayTextContainer)
-
-                alphabetMainEdit = mainEdit.second
-                alphabetAltEdit = altEdit.second
-
-                uiBuilder.renderDisplayTextEditor(
-                    displayTextContainer,
-                    alphabetDisplayTextModeSpecific,
-                    alphabetDisplayTextSimpleValue,
-                    alphabetDisplayTextModeItems,
-                    alphabetDisplayTextRowBindings,
-                    isEditingSubModeLayout,
-                    hasMultiSubmodeSupport
-                ) { modeSpecific, simpleValue, items, bindings, simpleTextEdit ->
-                    alphabetDisplayTextModeSpecific = modeSpecific
-                    alphabetDisplayTextSimpleValue = simpleValue
-                    alphabetDisplayTextModeItems.clear()
-                    alphabetDisplayTextModeItems.addAll(items)
-                    alphabetDisplayTextRowBindings.clear()
-                    alphabetDisplayTextRowBindings.addAll(bindings)
-                    alphabetDisplayTextSimpleEdit = simpleTextEdit ?: bindings.lastOrNull()?.valueEdit
-                    updateActionButtonState()
-                }
-            }
-
             "LayoutSwitchKey" -> {
                 val labelEdit = uiBuilder.createEditField(
                     getString(R.string.text_keyboard_layout_key_label),
@@ -1552,7 +1479,7 @@ class KeyEditorForm(
             "LayoutSwitchKey", "SymbolKey", "MacroKey", "Shift_L", "ReturnKey", "BackspaceKey"
         )
         val supportsAltLabel = hasDownLabel || selectedType in setOf(
-            "AlphabetKey", "SpaceKey", "PlaceholderKey"
+            "SpaceKey", "PlaceholderKey"
         )
         if (!supportsAltLabel) return
 
@@ -2021,38 +1948,6 @@ class KeyEditorForm(
         draft["type"] = selectedType
 
         when (selectedType) {
-            "AlphabetKey" -> {
-                val main = alphabetMainEdit?.text?.toString().orEmpty()
-                val alt = alphabetAltEdit?.text?.toString().orEmpty()
-                if (main.isNotEmpty()) draft["main"] = main
-                if (alt.isNotEmpty()) draft["alt"] = alt
-                if (!disableWeightEditing) {
-                    parseWeight(alphabetWeightEdit?.text?.toString())?.let { draft["weight"] = it }
-                }
-
-                if (alphabetDisplayTextModeSpecific) {
-                    val displayTextMap = mutableMapOf<String, String>()
-                    alphabetDisplayTextRowBindings.forEach { binding ->
-                        val modeName = binding.modeEdit.text?.toString()?.trim().orEmpty()
-                        val modeValue = binding.valueEdit.text?.toString()?.trim().orEmpty()
-                        // 空值不算设置；显式填写的取值一律保留，**哪怕与主字符相同**——
-                        // 那正是「键面恒定显示该大小写」的诉求（见 AlphabetKey 的说明）。
-                        if (modeName.isNotEmpty() && modeValue.isNotEmpty()) {
-                            displayTextMap[modeName] = modeValue
-                        }
-                    }
-                    if (displayTextMap.isNotEmpty()) {
-                        draft["displayText"] = displayTextMap
-                    }
-                } else {
-                    val displayText = alphabetDisplayTextSimpleEdit?.text?.toString()?.trim()
-                        ?: alphabetDisplayTextSimpleValue.trim()
-                    if (displayText.isNotEmpty()) {
-                        draft["displayText"] = displayText
-                    }
-                }
-            }
-
             "LayoutSwitchKey" -> {
                 val label = layoutSwitchLabelEdit?.text?.toString()?.ifEmpty { "?123" }.orEmpty()
                 if (label.isNotEmpty()) draft["label"] = label
@@ -2419,14 +2314,6 @@ class KeyEditorForm(
         showValidationErrors = showErrors
         return validateAndSave(
             selectedType,
-            alphabetMainEdit,
-            alphabetAltEdit,
-            alphabetWeightEdit,
-            alphabetDisplayTextModeSpecific,
-            alphabetDisplayTextSimpleEdit,
-            alphabetDisplayTextSimpleValue,
-            alphabetDisplayTextModeItems,
-            alphabetDisplayTextRowBindings,
             layoutSwitchLabelEdit,
             layoutSwitchTargetSpinner,
             layoutSwitchWeightEdit,
@@ -2492,14 +2379,6 @@ class KeyEditorForm(
 
     private fun validateAndSave(
         selectedType: String,
-        alphabetMainEdit: EditText?,
-        alphabetAltEdit: EditText?,
-        alphabetWeightEdit: EditText?,
-        alphabetDisplayTextModeSpecific: Boolean,
-        alphabetDisplayTextSimpleEdit: EditText?,
-        alphabetDisplayTextSimpleValue: String,
-        alphabetDisplayTextModeItems: List<KeyboardEditorUiBuilder.DisplayTextItem>,
-        alphabetDisplayTextRowBindings: List<KeyboardEditorUiBuilder.DisplayTextRowBinding>,
         layoutSwitchLabelEdit: EditText?,
         layoutSwitchTargetSpinner: Spinner?,
         layoutSwitchWeightEdit: EditText?,
@@ -2515,28 +2394,6 @@ class KeyEditorForm(
         macroWeightEdit: EditText?,
         simpleWeightEdit: EditText?
     ): MutableMap<String, Any?>? {
-        if (selectedType == "AlphabetKey") {
-            val main = alphabetMainEdit?.text?.toString()?.trim().orEmpty()
-            val alt = alphabetAltEdit?.text?.toString()?.trim().orEmpty()
-
-            if (main.isEmpty()) {
-                if (showValidationErrors) Toast.makeText(this, R.string.text_keyboard_layout_alphabet_key_main_required, Toast.LENGTH_SHORT).show()
-                return null
-            }
-            if (alt.isEmpty()) {
-                if (showValidationErrors) Toast.makeText(this, R.string.text_keyboard_layout_alphabet_key_alt_required, Toast.LENGTH_SHORT).show()
-                return null
-            }
-            if (main.length != 1) {
-                if (showValidationErrors) Toast.makeText(this, getString(R.string.text_keyboard_layout_alphabet_key_main_length_invalid), Toast.LENGTH_SHORT).show()
-                return null
-            }
-            if (alt.length != 1) {
-                if (showValidationErrors) Toast.makeText(this, getString(R.string.text_keyboard_layout_alphabet_key_alt_length_invalid), Toast.LENGTH_SHORT).show()
-                return null
-            }
-        }
-
         if (selectedType == "MacroKey") {
             val label = macroLabelEdit?.text?.toString()?.trim().orEmpty()
             if (label.isEmpty()) {
@@ -2549,7 +2406,7 @@ class KeyEditorForm(
             }
         }
 
-        val widthFields = listOf(alphabetWeightEdit, layoutSwitchWeightEdit, symbolWeightEdit,
+        val widthFields = listOf(layoutSwitchWeightEdit, symbolWeightEdit,
             macroWeightEdit, simpleWeightEdit, placeholderWeightEdit)
         val invalidWidth = widthFields.filterNotNull().firstOrNull {
             it.text.isNotBlank() && parseWeight(it.text.toString()) == null
@@ -2566,37 +2423,6 @@ class KeyEditorForm(
         newKey["type"] = selectedType
 
         when (selectedType) {
-            "AlphabetKey" -> {
-                val main = alphabetMainEdit?.text?.toString().orEmpty()
-                newKey["main"] = main
-                newKey["alt"] = alphabetAltEdit?.text?.toString().orEmpty()
-                if (!disableWeightEditing) {
-                    parseWeight(alphabetWeightEdit?.text?.toString())?.let { newKey["weight"] = it }
-                }
-
-                if (alphabetDisplayTextModeSpecific) {
-                    val displayTextMap = mutableMapOf<String, String>()
-                    alphabetDisplayTextRowBindings.forEach { binding ->
-                        val modeName = binding.modeEdit.text?.toString()?.trim().orEmpty()
-                        val modeValue = binding.valueEdit.text?.toString()?.trim().orEmpty()
-                        // 空值不算设置；显式填写的取值一律保留，**哪怕与主字符相同**——
-                        // 那正是「键面恒定显示该大小写」的诉求（见 AlphabetKey 的说明）。
-                        if (modeName.isNotEmpty() && modeValue.isNotEmpty()) {
-                            displayTextMap[modeName] = modeValue
-                        }
-                    }
-                    if (displayTextMap.isNotEmpty()) {
-                        newKey["displayText"] = displayTextMap
-                    }
-                } else {
-                    val displayText = alphabetDisplayTextSimpleEdit?.text?.toString()?.trim()
-                        ?: alphabetDisplayTextSimpleValue.trim()
-                    if (displayText.isNotEmpty()) {
-                        newKey["displayText"] = displayText
-                    }
-                }
-            }
-
             "LayoutSwitchKey" -> {
                 newKey["label"] = layoutSwitchLabelEdit?.text?.toString()?.ifEmpty { "?123" }.orEmpty()
                 val target = (layoutSwitchTargetSpinner?.selectedItem as? KeyboardEditorUiBuilder.SwitchTargetOption)

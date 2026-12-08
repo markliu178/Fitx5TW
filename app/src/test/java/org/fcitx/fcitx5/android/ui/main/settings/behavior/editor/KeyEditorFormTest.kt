@@ -93,11 +93,11 @@ class KeyEditorFormTest {
         val inspector = KeyboardKeyInspector(activity)
         var emitted: Map<String, Any?>? = null
         inspector.onDraft = { emitted = it }
-        inspector.bind(EditorKeyPosition(0, 0), mapOf("type" to "AlphabetKey", "main" to "a", "alt" to "A"))
+        inspector.bind(EditorKeyPosition(0, 0), mapOf("type" to "MacroKey", "label" to "a", "altLabel" to "A"))
         activity.setContentView(inspector)
         val fields = inspector.descendants.filterIsInstance<EditText>().toList()
         fields.first { it.text.toString() == "a" }.setText("b")
-        assertEquals("b", emitted?.get("main"))
+        assertEquals("b", emitted?.get("label"))
         val width = inspector.descendants.filterIsInstance<TextInputLayout>()
             .single { it.hint == activity.getString(R.string.layout_editor_width) }.editText!!
         width.setText("125")
@@ -125,7 +125,7 @@ class KeyEditorFormTest {
 
     @Test fun structureCellsKeepEqualWidthsForLettersAndLongLabelsAfterRebinding() = page { activity ->
         val row = mutableListOf(
-            mutableMapOf<String, Any?>("type" to "AlphabetKey", "main" to "a"),
+            mutableMapOf<String, Any?>("type" to "MacroKey", "label" to "a"),
             mutableMapOf<String, Any?>("type" to "MacroKey", "label" to "A long action name"),
             mutableMapOf<String, Any?>("type" to "SpaceKey", "weight" to 0.6f))
         val adapter = KeyboardLayoutAdapter(activity, listOf(row), NoOpListener)
@@ -151,7 +151,7 @@ class KeyEditorFormTest {
     }
 
     @Test fun rowHeaderActionsDoNotOccupyOrHideEditableKeyCells() = page { activity ->
-        val rows = MutableList(3) { mutableListOf(mutableMapOf<String, Any?>("type" to "AlphabetKey", "main" to "a")) }
+        val rows = MutableList(3) { mutableListOf(mutableMapOf<String, Any?>("type" to "MacroKey", "label" to "a")) }
         val adapter = KeyboardLayoutAdapter(activity, rows, NoOpListener)
         val holder = adapter.onCreateViewHolder(android.widget.FrameLayout(activity), 0) as KeyboardLayoutAdapter.RowViewHolder
         fun check(position: Int, up: Boolean, down: Boolean) {
@@ -168,9 +168,9 @@ class KeyEditorFormTest {
         rows.removeAt(2); rows.removeAt(1)
         rows[0].clear()
         check(0, false, false)
-        rows[0].add(mutableMapOf("type" to "AlphabetKey", "main" to "q"))
+        rows[0].add(mutableMapOf("type" to "MacroKey", "label" to "q"))
         check(0, false, false)
-        rows.add(mutableListOf(mutableMapOf("type" to "AlphabetKey", "main" to "w")))
+        rows.add(mutableListOf(mutableMapOf("type" to "MacroKey", "label" to "w")))
         check(0, false, true)
     }
 
@@ -247,7 +247,7 @@ class KeyEditorFormTest {
         val inspector = KeyboardKeyInspector(activity)
         val drafts = mutableListOf<Map<String, Any?>>()
         inspector.onDraft = { drafts.add(it) }
-        inspector.bind(EditorKeyPosition(0, 0), mapOf("type" to "AlphabetKey", "main" to "a", "alt" to "A", "splitAfter" to true))
+        inspector.bind(EditorKeyPosition(0, 0), mapOf("type" to "MacroKey", "label" to "a", "altLabel" to "A", "splitAfter" to true))
         activity.setContentView(inspector)
         org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
         assertTrue(drafts.isEmpty())
@@ -269,7 +269,7 @@ class KeyEditorFormTest {
     }
 
     @Test fun composeOverrideCannotChangeTheBaseKeysSplitBoundary() = page { activity ->
-        val args = options(mapOf("type" to "AlphabetKey", "main" to "a", "alt" to "A", "splitAfter" to true))
+        val args = options(mapOf("type" to "MacroKey", "label" to "a", "altLabel" to "A", "splitAfter" to true))
             .putExtra(KeyEditorForm.EXTRA_COMPOSE_OVERRIDE_EDITOR_MODE, true)
         val form = KeyEditorForm(activity, args)
         assertFalse((form.view as ViewGroup).descendants.filterIsInstance<CheckBox>().any {
@@ -316,7 +316,7 @@ class KeyEditorFormTest {
     @Test fun composeOverrideHasNoAltLabelOffsets() = page { activity ->
         val args = options(
             mapOf(
-                "type" to "AlphabetKey", "main" to "a", "alt" to "A",
+                "type" to "MacroKey", "label" to "a", "altLabel" to "A",
                 "swipeUpLabelOffsetX" to 4, "swipeUpLabelOffsetY" to -2
             )
         ).putExtra(KeyEditorForm.EXTRA_COMPOSE_OVERRIDE_EDITOR_MODE, true)

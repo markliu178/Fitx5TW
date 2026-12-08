@@ -59,10 +59,10 @@ class LayoutEditorResultTest {
         val original = requireNotNull(UserConfigFiles.textKeyboardLayoutJson(profile))
         val other = requireNotNull(UserConfigFiles.textKeyboardLayoutJson(otherProfile))
         val fixture = LayoutDataManager(context).apply {
-            entries["rime"] = mutableListOf(mutableListOf(mutableMapOf("type" to "AlphabetKey", "main" to "a", "alt" to "A")))
-            entries["other"] = mutableListOf(mutableListOf(mutableMapOf("type" to "AlphabetKey", "main" to "z", "alt" to "Z")))
+            entries["rime"] = mutableListOf(mutableListOf(mutableMapOf("type" to "MacroKey", "label" to "a", "altLabel" to "A")))
+            entries["other"] = mutableListOf(mutableListOf(mutableMapOf("type" to "MacroKey", "label" to "z", "altLabel" to "Z")))
             setLayoutAuxBarConfig("rime", AuxBarConfig(AuxBarPosition.Top, 10f))
-            setLayoutAuxBarKeys("rime", listOf(mapOf("type" to "AlphabetKey", "main" to "x", "alt" to "X")))
+            setLayoutAuxBarKeys("rime", listOf(mapOf("type" to "MacroKey", "label" to "x", "altLabel" to "X")))
         }.exportCurrentJsonCompact()
         original.parentFile!!.mkdirs()
         original.writeText(fixture)

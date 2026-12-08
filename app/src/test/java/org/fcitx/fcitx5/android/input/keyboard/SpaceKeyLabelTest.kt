@@ -38,7 +38,7 @@ class SpaceKeyLabelTest {
     private fun keyboard(space: String, block: (TextKeyboard) -> Unit) {
         val layout = Json.parseToJsonElement("""
             {"default":[[
-              {"type":"AlphabetKey","main":"a","alt":"!"},
+              {"type":"MacroKey","label":"a","altLabel":"!","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"a"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"!"}]}]}},
               $space
             ]]}
         """).jsonObject

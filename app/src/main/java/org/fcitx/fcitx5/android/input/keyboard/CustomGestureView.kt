@@ -67,6 +67,17 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     var repeatEnabled = false
     private var repeatJob: Job? = null
 
+    /**
+     * 停止本次按住的自动重复。
+     *
+     * 保留 [repeatStarted]：抬手时不会再补一次点击，适合「已上屏、后续重复必须打断」
+     * 这类场景（例如合成态长按空格：上屏后不再输出空格）。
+     */
+    fun stopRepeat() {
+        repeatJob?.cancel()
+        repeatJob = null
+    }
+
     var swipeEnabled = false
     var swipeRepeatEnabled = false
     var swipeThresholdX = 24f

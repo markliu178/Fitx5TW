@@ -54,7 +54,7 @@ class KeyboardEditorWorkspaceTest {
         val overlay = KeyboardCanvasOverlay(activity)
         val keyboard = preview(activity, overlay, 320)
         val inspector = KeyboardKeyInspector(activity).apply {
-            bind(EditorKeyPosition(0, 0), mapOf("type" to "AlphabetKey", "main" to "a", "alt" to "A"))
+            bind(EditorKeyPosition(0, 0), mapOf("type" to "MacroKey", "label" to "a", "altLabel" to "A"))
         }
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -75,7 +75,7 @@ class KeyboardEditorWorkspaceTest {
         val overlay = KeyboardCanvasOverlay(activity)
         val keyboard = preview(activity, overlay, 480)
         val inspector = KeyboardKeyInspector(activity).apply {
-            bind(EditorKeyPosition(0, 0), mapOf("type" to "AlphabetKey", "main" to "a", "alt" to "A"))
+            bind(EditorKeyPosition(0, 0), mapOf("type" to "MacroKey", "label" to "a", "altLabel" to "A"))
         }
         val selectors = MaterialSpinner(activity).apply {
             adapter = ArrayAdapter(activity, android.R.layout.simple_spinner_dropdown_item, listOf("Default", "Schema A"))
@@ -123,8 +123,8 @@ class KeyboardEditorWorkspaceTest {
 
     @Test fun tappingThePreviewBindsTheInspectorAndKeepsTheSchemaSelectorUsable() = page { activity ->
         val keys = listOf(
-            mapOf<String, Any?>("type" to "AlphabetKey", "main" to "a", "alt" to "A"),
-            mapOf<String, Any?>("type" to "AlphabetKey", "main" to "b", "alt" to "B")
+            mapOf<String, Any?>("type" to "MacroKey", "label" to "a", "altLabel" to "A"),
+            mapOf<String, Any?>("type" to "MacroKey", "label" to "b", "altLabel" to "B")
         )
         val inspector = KeyboardKeyInspector(activity)
         val selectors = MaterialSpinner(activity).apply {

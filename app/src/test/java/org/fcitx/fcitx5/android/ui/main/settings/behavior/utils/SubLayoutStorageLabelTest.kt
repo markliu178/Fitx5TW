@@ -67,7 +67,7 @@ class SubLayoutStorageLabelTest {
     }
 
     private fun rows(character: String) = mutableListOf(mutableListOf(mutableMapOf<String, Any?>(
-        "type" to "AlphabetKey", "main" to character
+        "type" to "MacroKey", "label" to character
     )))
 
     @Test

@@ -33,7 +33,7 @@ import org.fcitx.fcitx5.android.input.config.UserConfigFiles
 import org.fcitx.fcitx5.android.input.config.DefaultConfigProvider
 import org.fcitx.fcitx5.android.input.clipboard.ClipboardContent
 import org.fcitx.fcitx5.android.input.font.DefaultFontProvider
-import org.fcitx.fcitx5.android.input.keyboard.AlphabetKey
+import org.fcitx.fcitx5.android.input.keyboard.MacroKey
 import org.fcitx.fcitx5.android.input.keyboard.TextKeyboard
 import org.fcitx.fcitx5.android.input.keyboard.TextKeyboardLayoutState
 import org.fcitx.fcitx5.android.testing.hostDatabaseContext
@@ -198,7 +198,7 @@ class DirectBootStartupTest {
         TextKeyboard.setPasswordDefaultLayout(true)
         try {
             val letters = TextKeyboard.getLayout(TextKeyboardLayoutState()).flatten()
-                .filterIsInstance<AlphabetKey>().joinToString("") { it.character.lowercase() }
+                .filterIsInstance<MacroKey>().joinToString("") { it.label.lowercase() }
             assertEquals("qwertyuiopasdfghjklzxcvbnm", letters)
         } finally { TextKeyboard.setPasswordDefaultLayout(false) }
         val clipboardPrefs = ClipboardContent.categoryPreferences()
@@ -243,11 +243,11 @@ class DirectBootStartupTest {
         PreferenceManager.getDefaultSharedPreferences(deviceContext).edit()
             .putString("text_keyboard_layout_profile", "stale-profile").commit()
         val letters = "abcdefghijklmnopqrstuvwxyz"
-        val keys = letters.map { """{"type":"AlphabetKey","main":"$it","alt":"1"}""" }.joinToString(",")
+        val keys = letters.map { """{"type":"MacroKey","label":"$it","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"$it"}]}]}}""" }.joinToString(",")
         val snapshot = File(deviceContext.filesDir, "direct_boot_keyboard/TextKeyboardLayout.json").apply {
             parentFile!!.mkdirs()
             // The custom default differs from built-in QWERTY; a schema layout must not win.
-            writeText("""{"rime":{"default":[[$keys]],"九键":[[{"type":"AlphabetKey","main":"x"}]]}}""")
+            writeText("""{"rime":{"default":[[$keys]],"九键":[[{"type":"MacroKey","label":"x","tap":{"macro":[]}}]]}}""")
         }
         shadowOf(base.getSystemService(UserManager::class.java)).setUserUnlocked(false)
         val access = StorageAccess()
@@ -257,7 +257,7 @@ class DirectBootStartupTest {
         TextKeyboard.setPasswordDefaultLayout(true)
         try {
             val actual = TextKeyboard.getLayout(TextKeyboardLayoutState()).flatten()
-                .filterIsInstance<AlphabetKey>().joinToString("") { it.character.lowercase() }
+                .filterIsInstance<MacroKey>().joinToString("") { it.label.lowercase() }
             assertEquals(letters, actual)
         } finally { TextKeyboard.setPasswordDefaultLayout(false) }
         assertTrue("CE reads: ${access.credentialReads}", access.credentialReads.isEmpty())
@@ -276,7 +276,7 @@ class DirectBootStartupTest {
         File(base.createDeviceProtectedStorageContext().filesDir,
             "direct_boot_keyboard/TextKeyboardLayout.json").apply {
             parentFile!!.mkdirs()
-            writeText("""{"rime":{"default":[[{"type":"AlphabetKey","main":"a","alt":""}]]}}""")
+            writeText("""{"rime":{"default":[[{"type":"MacroKey","label":"a","tap":{"macro":[]}}]]}}""")
         }
         shadowOf(base.getSystemService(UserManager::class.java)).setUserUnlocked(false)
         val access = StorageAccess()
@@ -284,7 +284,7 @@ class DirectBootStartupTest {
         TextKeyboard.setPasswordDefaultLayout(true)
         try {
             val actual = TextKeyboard.getLayout(TextKeyboardLayoutState()).flatten()
-                .filterIsInstance<AlphabetKey>().joinToString("") { it.character.lowercase() }
+                .filterIsInstance<MacroKey>().joinToString("") { it.label.lowercase() }
             assertEquals("qwertyuiopasdfghjklzxcvbnm", actual)
         } finally { TextKeyboard.setPasswordDefaultLayout(false) }
         assertTrue(access.credentialReads.isEmpty())
@@ -313,7 +313,7 @@ class DirectBootStartupTest {
     @Test fun placeholderOnlyCandidateFallsThroughToAnInteractiveCustomLayout() {
         assertLockedPasswordLayout(
             """{"rime":{"default":[[{"type":"PlaceholderKey"}]]},
-                "default":[[{"type":"PlaceholderKey"},{"type":"AlphabetKey","main":"z","alt":"1"}]]}""",
+                "default":[[{"type":"PlaceholderKey"},{"type":"MacroKey","label":"z","tap":{"macro":[]}}]]}""",
             "z"
         )
     }
@@ -331,7 +331,7 @@ class DirectBootStartupTest {
         TextKeyboard.setPasswordDefaultLayout(true)
         try {
             val letters = TextKeyboard.getLayout(TextKeyboardLayoutState()).flatten()
-                .filterIsInstance<AlphabetKey>().joinToString("") { it.character.lowercase() }
+                .filterIsInstance<MacroKey>().joinToString("") { it.label.lowercase() }
             assertEquals(expectedLetters, letters)
         } finally { TextKeyboard.setPasswordDefaultLayout(false) }
         assertTrue(access.credentialReads.isEmpty())

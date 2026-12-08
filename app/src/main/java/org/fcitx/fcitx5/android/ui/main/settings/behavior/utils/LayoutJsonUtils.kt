@@ -425,13 +425,13 @@ object LayoutJsonUtils {
         val independentColor = if (isComposeOverride) {
             obj["independentColor"]?.jsonPrimitive?.booleanOrNull
         } else null
-        return KeyJson(
+        val parsed = KeyJson(
             type = type,
             // contentOrNull, not content: JsonNull.content is the literal string "null",
             // which would otherwise be rendered and committed as text on the key.
             main = obj["main"]?.jsonPrimitive?.contentOrNull,
             alt = obj["alt"]?.jsonPrimitive?.contentOrNull,
-            displayText = obj["displayText"],  // AlphabetKey 和 MacroKey 共用
+            displayText = obj["displayText"],  // 旧字母键与 MacroKey 共用
             label = obj["label"]?.jsonPrimitive?.contentOrNull,
             altLabel = obj["altLabel"]?.jsonPrimitive?.contentOrNull,
             longPressLabel = obj["longPressLabel"]?.jsonPrimitive?.contentOrNull,
@@ -478,7 +478,27 @@ object LayoutJsonUtils {
             independentColor = independentColor,
             composeOverride = composeOverride
         )
+        // 旧字母键数据统一升级为 MacroKey：运行时与编辑器都只看到 MacroKey。
+        if (parsed.type != LEGACY_ALPHABET_KEY_TYPE) return parsed
+        val main = parsed.main ?: ""
+        val alt = parsed.alt ?: ""
+        return parsed.copy(
+            type = "MacroKey",
+            main = null,
+            alt = null,
+            label = main,
+            altLabel = alt,
+            tap = macrotapFor(main),
+            swipe = macrotapFor(alt)
+        )
     }
+
+    private const val LEGACY_ALPHABET_KEY_TYPE = "AlphabetKey"
+
+    private fun macrotapFor(value: String): MacroAction? =
+        value.takeIf { it.isNotEmpty() }?.let {
+            MacroAction(listOf(MacroStep.Tap(listOf(KeyRef.Fcitx(it)))))
+        }
 
     /**
      * 解析 KeyRef（按键引用）
@@ -629,12 +649,58 @@ object LayoutJsonUtils {
                 keyJson.entries.forEach { (key, value) ->
                     keyMap[key] = normalizeKeyValue(key, toAny(value))
                 }
+                migrateLegacyAlphabetKeyMap(keyMap)
                 row.add(keyMap)
             }
             rows.add(row)
         }
         return rows
     }
+
+    /**
+     * 把旧字母键的 Map 表示原地升级为 MacroKey，包括嵌套的 `composeOverride`。
+     *
+     * 编辑器与校验只处理 MacroKey，因此这一步必须在布局数据进入 UI 之前完成。
+     * 保留 weight、颜色、displayText、splitAfter 等全部其它字段。
+     */
+    private fun migrateLegacyAlphabetKeyMap(
+        keyMap: MutableMap<String, Any?>,
+        inheritedType: String? = null
+    ) {
+        val rawType = (keyMap["type"] as? String) ?: inheritedType
+        if (rawType == LEGACY_ALPHABET_KEY_TYPE) {
+            val main = (keyMap["main"] as? String) ?: ""
+            val alt = (keyMap["alt"] as? String) ?: ""
+            keyMap["type"] = "MacroKey"
+            keyMap.remove("main")
+            keyMap.remove("alt")
+            keyMap["label"] = main
+            keyMap["altLabel"] = alt
+            if (main.isNotEmpty()) {
+                keyMap["tap"] = macroTapMap(main)
+            } else {
+                keyMap.remove("tap")
+            }
+            if (alt.isNotEmpty()) {
+                keyMap["swipe"] = macroTapMap(alt)
+            } else {
+                keyMap.remove("swipe")
+            }
+        }
+        val compose = keyMap["composeOverride"]
+        if (compose is Map<*, *>) {
+            val child = LinkedHashMap<String, Any?>()
+            compose.forEach { (key, value) -> child[key as String] = value }
+            migrateLegacyAlphabetKeyMap(child, rawType)
+            keyMap["composeOverride"] = child
+        }
+    }
+
+    private fun macroTapMap(value: String): Map<String, Any?> = mapOf(
+        "macro" to listOf(
+            mapOf("type" to "tap", "keys" to listOf(mapOf("fcitx" to value)))
+        )
+    )
 
     /**
      * 按已有新版方向槽解析旧版**单槽**字段（`swipe` / `altLabel` / `swipeLabel`）：
@@ -921,8 +987,8 @@ object LayoutJsonUtils {
      * 数据类，表示解析后的按键 JSON 数据。
      *
      * @property type 按键类型
-     * @property main 主要字符（AlphabetKey）
-     * @property alt 备选字符（AlphabetKey）
+     * @property main 主要字符（PlaceholderKey）
+     * @property alt 备选字符（PlaceholderKey）
      * @property displayText 显示文本（支持子模式）
      * @property label 标签（LayoutSwitchKey, SymbolKey, MacroKey）
      * @property altLabel 备选标签（MacroKey）
@@ -937,7 +1003,7 @@ object LayoutJsonUtils {
         val type: String,
         val main: String? = null,
         val alt: String? = null,
-        val displayText: JsonElement? = null,  // AlphabetKey 和 MacroKey 共用
+        val displayText: JsonElement? = null,  // 旧字母键与 MacroKey 共用
         val label: String? = null,  // MacroKey/SymbolKey/LayoutSwitchKey 使用
         val altLabel: String? = null,  // MacroKey 使用
         val longPressLabel: String? = null,  // MacroKey 使用
@@ -1072,7 +1138,6 @@ object LayoutJsonUtils {
      */
     fun keyDefToJson(keyDef: KeyDef): MutableMap<String, Any?> {
         val type = when (keyDef) {
-            is AlphabetKey -> "AlphabetKey"
             is ShiftKey -> "Shift_L"
             is CtrlKey -> "CtrlKey"
             is AltKey -> "AltKey"
@@ -1102,14 +1167,6 @@ object LayoutJsonUtils {
         appearance.shadowColorMonet?.let { json["shadowColorMonet"] = it }
 
         when (keyDef) {
-            is AlphabetKey -> {
-                json["main"] = keyDef.character
-                json["alt"] = keyDef.punctuation
-                // 未设置（null / 空串）时不写该字段；显式填写的一律写回，**哪怕取值与 main
-                // 相同**——那正是「键面恒定显示这个大小写」的诉求，不能因为同值就丢掉。
-                keyDef.displayText?.takeIf { it.isNotEmpty() }?.let { json["displayText"] = it }
-                json["weight"] = appearance.percentWidth.takeIf { it != 0.1f }
-            }
             is ShiftKey -> {
                 json["weight"] = appearance.percentWidth
                 putDirectionalSwipeFieldsForKey(json, keyDef)
@@ -1361,29 +1418,6 @@ object LayoutJsonUtils {
         val directionalLegacyMacro = key.swipe?.takeIf { !pinLegacySwipe }
 
         val keyDef = when (key.type) {
-            "AlphabetKey" -> AlphabetKey(
-                character = key.main ?: "",
-                punctuation = key.alt ?: "",
-                // 空串代表「未设置」：字段缺失，或按方案分组但当前方案没有取值。
-                // 是否为 null 决定「回落到主字符 + 保留 Shift」还是「原样显示」，所以这里
-                // 必须用空串兜底——早先用 main 兜底，导致两者再也分不出来。
-                displayText = resolveDisplayText(
-                    key.displayText,
-                    schemaId,
-                    subModeLabel,
-                    subModeName,
-                    ""
-                ).takeIf { it.isNotEmpty() },
-                weight = key.weight,
-                textColor = key.textColor,
-                textColorMonet = key.textColorMonet,
-                altTextColor = key.altTextColor,
-                altTextColorMonet = key.altTextColorMonet,
-                backgroundColor = key.backgroundColor,
-                backgroundColorMonet = key.backgroundColorMonet,
-                shadowColor = key.shadowColor,
-                shadowColorMonet = key.shadowColorMonet
-            )
             "Shift_L" -> ShiftKey(
                 swipeUp = directionalUpMacro,
                 swipeDown = directionalDownMacro,

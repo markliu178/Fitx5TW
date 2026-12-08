@@ -19,14 +19,14 @@
       ],
       [
         {"type":"MacroKey","displayText":"A","label":"A","swipeUpLabel":"全选","rowHeightPercent":21.1,"tap":{"macro":[{"type":"tap","keys":[{"fcitx":"A"}]}]},"swipeUp":{"macro":[{"type":"edit","action":"selectAll"}]}},
-        {"type":"AlphabetKey","main":"S","alt":"@","displayText":"S"},
-        {"type":"AlphabetKey","main":"D","alt":"#","displayText":"D"},
-        {"type":"AlphabetKey","main":"F","alt":"$","displayText":"F"},
-        {"type":"AlphabetKey","main":"G","alt":"%","displayText":"G"},
-        {"type":"AlphabetKey","main":"H","alt":"&","displayText":"H"},
-        {"type":"AlphabetKey","main":"J","alt":"*","displayText":"J"},
-        {"type":"AlphabetKey","main":"K","alt":"(","displayText":"K"},
-        {"type":"AlphabetKey","main":"L","alt":")","displayText":"L"},
+        {"type":"MacroKey","label":"S","altLabel":"@","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"S"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"@"}]}]},"displayText":"S"},
+        {"type":"MacroKey","label":"D","altLabel":"#","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"D"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"#"}]}]},"displayText":"D"},
+        {"type":"MacroKey","label":"F","altLabel":"$","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"F"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"$"}]}]},"displayText":"F"},
+        {"type":"MacroKey","label":"G","altLabel":"%","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"G"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"%"}]}]},"displayText":"G"},
+        {"type":"MacroKey","label":"H","altLabel":"&","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"H"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"&"}]}]},"displayText":"H"},
+        {"type":"MacroKey","label":"J","altLabel":"*","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"J"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"*"}]}]},"displayText":"J"},
+        {"type":"MacroKey","label":"K","altLabel":"(","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"K"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"("}]}]},"displayText":"K"},
+        {"type":"MacroKey","label":"L","altLabel":")","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"L"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":")"}]}]},"displayText":"L"},
         {"type":"MacroKey","label":";","swipeUpLabel":":","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"semicolon"}]}]},"swipeUp":{"macro":[{"type":"tap","keys":[{"fcitx":"colon"}]}]}}
       ],
       [
@@ -37,7 +37,7 @@
         {"type":"MacroKey","displayText":"V","label":"V","swipeUpLabel":"粘贴","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"V"}]}]},"swipeUp":{"macro":[{"type":"edit","action":"paste"}]}},
         {"type":"MacroKey","displayText":"B","label":"B","swipeUpLabel":"行首","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"B"}]}]},"swipeUp":{"macro":[{"type":"tap","keys":[{"fcitx":"Home"}]}]}},
         {"type":"MacroKey","displayText":"N","label":"N","swipeUpLabel":"行尾","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"N"}]}]},"swipeUp":{"macro":[{"type":"tap","keys":[{"fcitx":"End"}]}]}},
-        {"type":"AlphabetKey","main":"M","alt":"\"","displayText":"M"},
+        {"type":"MacroKey","label":"M","altLabel":"\"","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"M"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"\""}]}]},"displayText":"M"},
         {"type":"BackspaceKey","swipeUpLabel":"清空","weight":0.15,"swipeUp":{"macro":[{"type":"edit","action":"selectAll"},{"type":"tap","keys":[{"fcitx":"Delete"}]}]}}
       ],
       [
@@ -111,21 +111,21 @@
           {"type":"NumPadKey","label":"0","sym":"KP_0"}
         ],
         [
-          {"type":"AlphabetKey","main":"Q","alt":"`","displayText":"Q","weight":0.0,"rowHeightPercent":21.1},
-          {"type":"AlphabetKey","main":"W","alt":"\"","displayText":"W E","weight":0.0},
-          {"type":"AlphabetKey","main":"R","alt":"+","displayText":"R T","weight":0.0},
-          {"type":"AlphabetKey","main":"Y","alt":"-","displayText":"Y","weight":0.0},
-          {"type":"AlphabetKey","main":"U","alt":"[","displayText":"U","weight":0.0},
-          {"type":"AlphabetKey","main":"I","alt":"]","displayText":"I O","weight":0.0},
-          {"type":"AlphabetKey","main":"P","alt":"\\","displayText":"P","weight":0.0}
+          {"type":"MacroKey","label":"Q","altLabel":"`","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"Q"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"`"}]}]},"displayText":"Q","weight":0.0,"rowHeightPercent":21.1},
+          {"type":"MacroKey","label":"W","altLabel":"\"","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"W"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"\""}]}]},"displayText":"W E","weight":0.0},
+          {"type":"MacroKey","label":"R","altLabel":"+","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"R"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"+"}]}]},"displayText":"R T","weight":0.0},
+          {"type":"MacroKey","label":"Y","altLabel":"-","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"Y"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"-"}]}]},"displayText":"Y","weight":0.0},
+          {"type":"MacroKey","label":"U","altLabel":"[","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"U"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"["}]}]},"displayText":"U","weight":0.0},
+          {"type":"MacroKey","label":"I","altLabel":"]","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"I"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"]"}]}]},"displayText":"I O","weight":0.0},
+          {"type":"MacroKey","label":"P","altLabel":"\\","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"P"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"\\"}]}]},"displayText":"P","weight":0.0}
         ],
         [
-          {"type":"AlphabetKey","main":"A","alt":"@","displayText":"A","weight":0.0,"rowHeightPercent":21.1},
-          {"type":"AlphabetKey","main":"S","alt":"*","displayText":"S D","weight":0.0},
-          {"type":"AlphabetKey","main":"F","alt":"=","displayText":"F G","weight":0.0},
-          {"type":"AlphabetKey","main":"H","alt":"%","displayText":"H","weight":0.0},
-          {"type":"AlphabetKey","main":"J","alt":"(","displayText":"J K","weight":0.0},
-          {"type":"AlphabetKey","main":"L","alt":")","displayText":"L","weight":0.0},
+          {"type":"MacroKey","label":"A","altLabel":"@","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"A"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"@"}]}]},"displayText":"A","weight":0.0,"rowHeightPercent":21.1},
+          {"type":"MacroKey","label":"S","altLabel":"*","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"S"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"*"}]}]},"displayText":"S D","weight":0.0},
+          {"type":"MacroKey","label":"F","altLabel":"=","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"F"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"="}]}]},"displayText":"F G","weight":0.0},
+          {"type":"MacroKey","label":"H","altLabel":"%","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"H"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"%"}]}]},"displayText":"H","weight":0.0},
+          {"type":"MacroKey","label":"J","altLabel":"(","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"J"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"("}]}]},"displayText":"J K","weight":0.0},
+          {"type":"MacroKey","label":"L","altLabel":")","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"L"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":")"}]}]},"displayText":"L","weight":0.0},
           {"type":"MacroKey","label":";","swipeUpLabel":":","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"semicolon"}]}]},"swipeUp":{"macro":[{"type":"tap","keys":[{"fcitx":"colon"}]}]}}
         ],
         [
@@ -134,7 +134,7 @@
           {"type":"MacroKey","displayText":"X C","label":"X","swipeUpLabel":"复制","weight":0.14,"tap":{"macro":[{"type":"tap","keys":[{"fcitx":"X"}]}]},"swipeUp":{"macro":[{"type":"edit","action":"copy"}]}},
           {"type":"MacroKey","displayText":"V","label":"V","swipeUpLabel":"粘贴","weight":0.14,"tap":{"macro":[{"type":"tap","keys":[{"fcitx":"V"}]}]},"swipeUp":{"macro":[{"type":"edit","action":"paste"}]}},
           {"type":"MacroKey","displayText":"B N","label":"B","swipeUpLabel":"剪切","weight":0.14,"tap":{"macro":[{"type":"tap","keys":[{"fcitx":"B"}]}]},"swipeUp":{"macro":[{"type":"edit","action":"cut"}]}},
-          {"type":"AlphabetKey","main":"M","alt":"~","displayText":"M","weight":0.14},
+          {"type":"MacroKey","label":"M","altLabel":"~","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"M"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"~"}]}]},"displayText":"M","weight":0.14},
           {"type":"BackspaceKey","swipeUpLabel":"清空","weight":0.15,"swipeUp":{"macro":[{"type":"edit","action":"selectAll"},{"type":"tap","keys":[{"fcitx":"Delete"}]}]}}
         ],
         [

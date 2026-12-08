@@ -101,67 +101,6 @@ class SymbolKey(
     )
 )
 
-/**
- * 字母按键。
- *
- * 显示文本语义与 [MacroKey] 一致：**显式设置的 [displayText] 优先，并按原样显示**
- * （不做 Shift/Caps 大小写改写）。
- *
- * ⚠️「是否显式设置」以 **JSON 里有没有这个字段**为准，**不要**拿它与 [character] 比较。
- * 早先那版判定写的是「与主字符相同即视为未设置」，看起来能省掉冗余字段，实际会把
- * 「主字符大写 Q + 显示文本大写 Q」这种合理诉求静默丢掉——编辑器存不住该字段，手改
- * 配置文件也不生效，用户只能绕道把主字符改成小写。同值不等于没有意图。
- *
- * 未设置时（字段缺失，或按方案分组但当前方案没有取值）回落到 [character]，并保留
- * 字母键固有的 Shift 大小写切换。
- *
- * @param character 实际输入的字符
- * @param punctuation 划动输入的备选字符
- * @param displayText 键面显示文本；null / 空串表示未设置
- */
-class AlphabetKey(
-    val character: String,
-    val punctuation: String,
-    val displayText: String? = null,
-    variant: Variant = Variant.Normal,
-    popup: Array<Popup>? = null,
-    weight: Float? = null,
-    textColor: Int? = null,
-    textColorMonet: String? = null,
-    altTextColor: Int? = null,
-    altTextColorMonet: String? = null,
-    backgroundColor: Int? = null,
-    backgroundColorMonet: String? = null,
-    shadowColor: Int? = null,
-    shadowColorMonet: String? = null
-) : KeyDef(
-    Appearance.AltText(
-        displayText = displayText?.takeIf { it.isNotEmpty() } ?: character,
-        altText = punctuation,
-        character = character,
-        textSize = 23f,
-        variant = variant,
-        percentWidth = weight ?: 0.1f,
-        textColor = textColor,
-        textColorMonet = textColorMonet,
-        altTextColor = altTextColor,
-        altTextColorMonet = altTextColorMonet,
-        backgroundColor = backgroundColor,
-        backgroundColorMonet = backgroundColorMonet,
-        shadowColor = shadowColor,
-        shadowColorMonet = shadowColorMonet,
-        keepDisplayTextCase = !displayText.isNullOrEmpty()
-    ),
-    setOf(
-        Behavior.Press(KeyAction.FcitxKeyAction(character)),
-        Behavior.Swipe(KeyAction.FcitxKeyAction(punctuation))
-    ),
-    popup ?: arrayOf(
-        Popup.AltPreview(character, punctuation),
-        Popup.Keyboard.Preset(character)
-    )
-)
-
 class ShiftKey(
     percentWidth: Float = 0.15f,
     textColor: Int? = null,
@@ -1054,7 +993,7 @@ class MacroKey(
                 when (singleTapKey) {
                     is KeyRef.Fcitx -> {
                         val display = FCITX_SYMBOL_LABELS[singleTapKey.code.lowercase()] ?: singleTapKey.code
-                        // Keep AlphabetKey-like alt preview for letters.
+                        // Keep letter-key style alt preview for letters.
                         if (display.length == 1 && display[0].isLetter()) {
                             val upper = display.uppercase()
                             arrayOf(
@@ -1076,7 +1015,7 @@ class MacroKey(
                 }
             } else {
                 // Non-single-tap case: generate popup based on label
-                // If label is single letter, generate same popup as AlphabetKey
+                // If label is single letter, generate same popup as a letter key
                 if (label.length == 1 && label[0].isLetter()) {
                     val upper = label.uppercase()
                     arrayOf(

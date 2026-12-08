@@ -1248,39 +1248,45 @@ class TextKeyboard private constructor(
         }
 
         fun getDefaultLayout(showLangSwitch: Boolean = true): List<List<KeyDef>> {
+            fun letterKey(label: String, altLabel: String) = MacroKey(
+                label = label,
+                altLabel = altLabel,
+                tap = MacroAction(listOf(MacroStep.Tap(listOf(KeyRef.Fcitx(label))))),
+                swipe = MacroAction(listOf(MacroStep.Tap(listOf(KeyRef.Fcitx(altLabel)))))
+            )
             return listOf(
                 listOf(
-                    AlphabetKey("Q", "1"),
-                    AlphabetKey("W", "2"),
-                    AlphabetKey("E", "3"),
-                    AlphabetKey("R", "4"),
-                    AlphabetKey("T", "5"),
-                    AlphabetKey("Y", "6"),
-                    AlphabetKey("U", "7"),
-                    AlphabetKey("I", "8"),
-                    AlphabetKey("O", "9"),
-                    AlphabetKey("P", "0")
+                    letterKey("Q", "1"),
+                    letterKey("W", "2"),
+                    letterKey("E", "3"),
+                    letterKey("R", "4"),
+                    letterKey("T", "5"),
+                    letterKey("Y", "6"),
+                    letterKey("U", "7"),
+                    letterKey("I", "8"),
+                    letterKey("O", "9"),
+                    letterKey("P", "0")
                 ),
                 listOf(
-                    AlphabetKey("A", "@"),
-                    AlphabetKey("S", "*"),
-                    AlphabetKey("D", "+"),
-                    AlphabetKey("F", "-"),
-                    AlphabetKey("G", "="),
-                    AlphabetKey("H", "/"),
-                    AlphabetKey("J", "#"),
-                    AlphabetKey("K", "("),
-                    AlphabetKey("L", ")")
+                    letterKey("A", "@"),
+                    letterKey("S", "*"),
+                    letterKey("D", "+"),
+                    letterKey("F", "-"),
+                    letterKey("G", "="),
+                    letterKey("H", "/"),
+                    letterKey("J", "#"),
+                    letterKey("K", "("),
+                    letterKey("L", ")")
                 ),
                 listOf(
                     ShiftKey(),
-                    AlphabetKey("Z", "'"),
-                    AlphabetKey("X", ":"),
-                    AlphabetKey("C", "\""),
-                    AlphabetKey("V", "?"),
-                    AlphabetKey("B", "!"),
-                    AlphabetKey("N", "~"),
-                    AlphabetKey("M", "\\"),
+                    letterKey("Z", "'"),
+                    letterKey("X", ":"),
+                    letterKey("C", "\""),
+                    letterKey("V", "?"),
+                    letterKey("B", "!"),
+                    letterKey("N", "~"),
+                    letterKey("M", "\\"),
                     BackspaceKey()
                 ),
                 listOf(
@@ -1865,6 +1871,8 @@ class TextKeyboard private constructor(
         if (capsState == CapsState.Once) switchCapsState()
     }
 
+    override fun consumeShiftOnce() = resetShiftOnce()
+
     override fun preprocessMacroAction(
         action: MacroAction,
         source: KeyActionListener.Source
@@ -2327,7 +2335,7 @@ class TextKeyboard private constructor(
                 val displayIsSingleLetter = displayText.length == 1
                     && (displayText[0] in 'A'..'Z' || displayText[0] in 'a'..'z')
                 // 用户显式设置的 displayText（MacroKey）按原样显示：这里绝不能把它改写成小写，
-                // 否则设成 "A" 的键在 Shift 关闭时仍显示 "a"，跟 AlphabetKey 毫无区别，
+                // 否则设成 "A" 的键在 Shift 关闭时仍显示 "a"，跟普通字母键毫无区别，
                 // 显示文本这个设置就等于没生效。但 Shift/Caps 的"小写变大写"仍然保留（见下方
                 // 的兼容注释），所以只应用大写那一支，不应用小写那一支。
                 if (keyDef.keepDisplayTextCase) {

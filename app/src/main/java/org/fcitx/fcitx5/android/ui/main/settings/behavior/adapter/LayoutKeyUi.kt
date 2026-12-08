@@ -7,7 +7,6 @@ package org.fcitx.fcitx5.android.ui.main.settings.behavior.adapter
 /** Visual hints only; never normalizes or writes the user's key data. */
 internal object LayoutKeyUi {
     private val identityFields = mapOf(
-        "AlphabetKey" to setOf("type", "main", "alt"),
         "PlaceholderKey" to setOf("type", "main", "alt"),
         "LayoutSwitchKey" to setOf("type", "label", "subLabel"),
         "SymbolKey" to setOf("type", "label"),

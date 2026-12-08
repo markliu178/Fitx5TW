@@ -28,8 +28,8 @@ import org.robolectric.util.ReflectionHelpers.ClassParameter
 class TextKeyboardLabelsTest {
     private val layout = Json.parseToJsonElement("""
         {"default":[[
-          {"type":"AlphabetKey","main":"a","alt":"!"},
-          {"type":"AlphabetKey","main":"b","displayText":"固定 B","alt":"@"},
+          {"type":"MacroKey","label":"a","altLabel":"!","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"a"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"!"}]}]}},
+          {"type":"MacroKey","label":"b","displayText":"固定 B","altLabel":"@","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"b"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"@"}]}]}},
           {"type":"SymbolKey","label":"。"},
           {"type":"PlaceholderKey","main":"Decorative A","alt":"▴"}
         ]]}

@@ -10,7 +10,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonPrimitive
-import org.fcitx.fcitx5.android.input.keyboard.AlphabetKey
 import org.fcitx.fcitx5.android.input.keyboard.BackspaceKey
 import org.fcitx.fcitx5.android.input.keyboard.BackspaceSwipeLeftMode
 import org.fcitx.fcitx5.android.input.keyboard.DEFAULT_SWIPE_LEFT_STEP_DP
@@ -58,8 +57,9 @@ class LayoutJsonUtilsTest {
             )
         )
         assertEquals("only the well-formed key survives", 1, parsed.size)
-        assertEquals("AlphabetKey", parsed[0].type)
-        assertEquals("q", parsed[0].main)
+        assertEquals("legacy letter keys migrate to MacroKey", "MacroKey", parsed[0].type)
+        assertEquals("q", parsed[0].label)
+        assertNull(parsed[0].main)
     }
 
     /** A1: an entirely malformed row yields an empty list rather than an exception. */
@@ -78,7 +78,7 @@ class LayoutJsonUtilsTest {
     /** LanguageKey filtering must still work while skipping malformed entries. */
     @Test
     fun languageKeyIsFilteredWhenDisabled() {
-        val json = """[{"type": "LanguageKey"}, {"type": "AlphabetKey", "main": "q", "alt": "1"}]"""
+        val json = """[{"type": "LanguageKey"}, {"type": "MacroKey", "label": "q", "altLabel": "1", "tap": {"macro": [{"type": "tap", "keys": [{"fcitx": "q"}]}]}}]"""
         assertEquals(2, LayoutJsonUtils.parseKeyJsonArray(row(json), showLangSwitch = true).size)
         assertEquals(1, LayoutJsonUtils.parseKeyJsonArray(row(json), showLangSwitch = false).size)
     }
@@ -134,7 +134,7 @@ class LayoutJsonUtilsTest {
     @Test
     fun jsonNullDoesNotBecomeLiteralNullString() {
         val keys = LayoutJsonUtils.parseKeyJsonArray(
-            row("""[{"type": "AlphabetKey", "main": null, "alt": null, "label": null}]""")
+            row("""[{"type": "PlaceholderKey", "main": null, "alt": null, "label": null}]""")
         )
         assertEquals(1, keys.size)
         assertNull(keys[0].main)
@@ -146,7 +146,7 @@ class LayoutJsonUtilsTest {
     @Test
     fun stringValuesArePreserved() {
         val keys = LayoutJsonUtils.parseKeyJsonArray(
-            row("""[{"type": "AlphabetKey", "main": "q", "alt": "1", "label": "Q"}]""")
+            row("""[{"type": "PlaceholderKey", "main": "q", "alt": "1", "label": "Q"}]""")
         )
         assertEquals("q", keys[0].main)
         assertEquals("1", keys[0].alt)
@@ -163,7 +163,9 @@ class LayoutJsonUtilsTest {
         )
         assertEquals(1, rows.size)
         assertEquals(1, rows[0].size)
-        assertEquals("AlphabetKey", rows[0][0]["type"])
+        assertEquals("MacroKey", rows[0][0]["type"])
+        assertEquals("q", rows[0][0]["label"])
+        assertFalse(rows[0][0].containsKey("main"))
     }
 
     /** Sanity check that the fixture helper really produces objects. */
@@ -173,14 +175,14 @@ class LayoutJsonUtilsTest {
             row(
                 """
                 [
-                  {"type": "AlphabetKey", "main": "q", "alt": "1"},
-                  {"type": "AlphabetKey", "main": "w", "alt": "2"}
+                  {"type": "MacroKey", "label": "q", "altLabel": "1", "tap": {"macro": [{"type": "tap", "keys": [{"fcitx": "q"}]}]}},
+                  {"type": "MacroKey", "label": "w", "altLabel": "2", "tap": {"macro": [{"type": "tap", "keys": [{"fcitx": "w"}]}]}}
                 ]
                 """.trimIndent()
             )
         )
         assertEquals(2, parsed.size)
-        assertTrue(parsed.all { it.type == "AlphabetKey" })
+        assertTrue(parsed.all { it.type == "MacroKey" })
     }
 
     /**
@@ -329,7 +331,7 @@ class LayoutJsonUtilsTest {
     @Test
     fun zeroAltLabelOffsetsAreNotWritten() {
         val parsed = LayoutJsonUtils.parseKeyJsonArray(
-            row("""[{"type": "AlphabetKey", "main": "t", "alt": "5"}]""")
+            row("""[{"type": "MacroKey", "label": "t", "altLabel": "5", "tap": {"macro": [{"type": "tap", "keys": [{"fcitx": "t"}]}]}}]""")
         )
         val def = LayoutJsonUtils.createKeyDef(parsed[0])!!
         val json = LayoutJsonUtils.keyDefToJson(def)
@@ -361,7 +363,7 @@ class LayoutJsonUtilsTest {
      *
      * 回归点：MacroKey 的外观也是 AltText，此前 updateAlphabetKeys() 会把单字母显示文本按
      * Shift/Caps 改写大小写，于是用户把显示文本设成大写 "A" 时键盘上仍显示 "a"，
-     * 与 AlphabetKey 毫无区别 —— 显示文本这个设置形同虚设。
+     * 与普通字母键毫无区别 —— 显示文本这个设置形同虚设。
      */
     @Test
     fun macroKeyDisplayTextWinsOverLabel() {
@@ -458,22 +460,24 @@ class LayoutJsonUtilsTest {
         assertTrue(!appearance.keepDisplayTextCase)
     }
 
-    private fun alphabetKey(main: String, displayText: String?): AlphabetKey {
+    private fun macroLetter(label: String, displayText: String?): MacroKey {
         val displayFragment = displayText?.let { """"displayText": "$it",""" }.orEmpty()
         val parsed = LayoutJsonUtils.parseKeyJsonArray(
             row(
                 """
                 [{
-                  "type": "AlphabetKey",
-                  "main": "$main",
-                  "alt": "1",
+                  "type": "MacroKey",
+                  "label": "$label",
+                  "altLabel": "1",
                   $displayFragment
+                  "tap": {"macro": [{"type": "tap", "keys": [{"fcitx": "$label"}]}]},
+                  "swipe": {"macro": [{"type": "tap", "keys": [{"fcitx": "1"}]}]},
                   "weight": 0.1
                 }]
                 """.trimIndent()
             )
         )
-        return LayoutJsonUtils.createKeyDef(parsed[0]) as AlphabetKey
+        return LayoutJsonUtils.createKeyDef(parsed[0]) as MacroKey
     }
 
     /**
@@ -485,7 +489,7 @@ class LayoutJsonUtilsTest {
      */
     @Test
     fun alphabetKeyDisplayTextEqualToMainIsExplicit() {
-        val def = alphabetKey(main = "Q", displayText = "Q")
+        val def = macroLetter(label = "Q", displayText = "Q")
         val appearance = def.appearance as KeyDef.Appearance.AltText
         assertEquals("Q", appearance.displayText)
         assertTrue("同值也是显式设置，须原样渲染（恒定大写）", appearance.keepDisplayTextCase)
@@ -494,7 +498,7 @@ class LayoutJsonUtilsTest {
     /** 缺字段才是「未设置」：回落到主字符，并保留字母键固有的 Shift 切换。 */
     @Test
     fun alphabetKeyWithoutDisplayTextKeepsShiftBehaviour() {
-        val def = alphabetKey(main = "Q", displayText = null)
+        val def = macroLetter(label = "Q", displayText = null)
         val appearance = def.appearance as KeyDef.Appearance.AltText
         assertEquals("Q", appearance.displayText)
         assertTrue("未设置时保留 Shift 行为", !appearance.keepDisplayTextCase)
@@ -508,12 +512,12 @@ class LayoutJsonUtilsTest {
      */
     @Test
     fun alphabetKeyDistinctDisplayTextIsKeptVerbatim() {
-        val upper = alphabetKey(main = "d", displayText = "D")
+        val upper = macroLetter(label = "d", displayText = "D")
         val upperAppearance = upper.appearance as KeyDef.Appearance.AltText
         assertEquals("D", upperAppearance.displayText)
         assertTrue("显式设置必须原样渲染", upperAppearance.keepDisplayTextCase)
 
-        val pair = alphabetKey(main = "W", displayText = "W E")
+        val pair = macroLetter(label = "W", displayText = "W E")
         val pairAppearance = pair.appearance as KeyDef.Appearance.AltText
         assertEquals("W E", pairAppearance.displayText)
         assertTrue(pairAppearance.keepDisplayTextCase)
@@ -526,15 +530,16 @@ class LayoutJsonUtilsTest {
             row(
                 """
                 [{
-                  "type": "AlphabetKey",
-                  "main": "Q",
-                  "alt": "1",
+                  "type": "MacroKey",
+                  "label": "Q",
+                  "altLabel": "1",
+                  "tap": {"macro": [{"type": "tap", "keys": [{"fcitx": "Q"}]}]},
                   "displayText": {"倉頡五代": "手"}
                 }]
                 """.trimIndent()
             )
         )
-        val def = LayoutJsonUtils.createKeyDef(parsed[0], subModeLabel = "倉頡五代") as AlphabetKey
+        val def = LayoutJsonUtils.createKeyDef(parsed[0], subModeLabel = "倉頡五代") as MacroKey
         val appearance = def.appearance as KeyDef.Appearance.AltText
         assertEquals("手", appearance.displayText)
         assertTrue(appearance.keepDisplayTextCase)
@@ -547,15 +552,16 @@ class LayoutJsonUtilsTest {
             row(
                 """
                 [{
-                  "type": "AlphabetKey",
-                  "main": "Q",
-                  "alt": "1",
+                  "type": "MacroKey",
+                  "label": "Q",
+                  "altLabel": "1",
+                  "tap": {"macro": [{"type": "tap", "keys": [{"fcitx": "Q"}]}]},
                   "displayText": {"倉頡五代": "手"}
                 }]
                 """.trimIndent()
             )
         )
-        val def = LayoutJsonUtils.createKeyDef(parsed[0], subModeLabel = "拼音") as AlphabetKey
+        val def = LayoutJsonUtils.createKeyDef(parsed[0], subModeLabel = "拼音") as MacroKey
         val appearance = def.appearance as KeyDef.Appearance.AltText
         assertEquals("Q", appearance.displayText)
         assertTrue(!appearance.keepDisplayTextCase)
@@ -570,23 +576,23 @@ class LayoutJsonUtilsTest {
      */
     @Test
     fun alphabetKeyWritesDisplayTextEvenWhenEqualToMain() {
-        assertEquals("Q", LayoutJsonUtils.keyDefToJson(alphabetKey(main = "Q", displayText = "Q"))["displayText"])
-        assertNull("未设置时不写该字段", LayoutJsonUtils.keyDefToJson(alphabetKey(main = "Q", displayText = null))["displayText"])
+        assertEquals("Q", LayoutJsonUtils.keyDefToJson(macroLetter(label = "Q", displayText = "Q"))["displayText"])
+        assertNull("未设置时不写该字段", LayoutJsonUtils.keyDefToJson(macroLetter(label = "Q", displayText = null))["displayText"])
     }
 
     /** 与主字符不同的取值同样写出。 */
     @Test
     fun alphabetKeyWritesDistinctDisplayTextOnSave() {
-        assertEquals("D", LayoutJsonUtils.keyDefToJson(alphabetKey(main = "d", displayText = "D"))["displayText"])
-        assertEquals("W E", LayoutJsonUtils.keyDefToJson(alphabetKey(main = "W", displayText = "W E"))["displayText"])
+        assertEquals("D", LayoutJsonUtils.keyDefToJson(macroLetter(label = "d", displayText = "D"))["displayText"])
+        assertEquals("W E", LayoutJsonUtils.keyDefToJson(macroLetter(label = "W", displayText = "W E"))["displayText"])
     }
 
     /** 真实主字符不被显示文本改写：main 始终是输入字符。 */
     @Test
     fun alphabetKeyDisplayTextDoesNotChangeTypedCharacter() {
-        val def = alphabetKey(main = "d", displayText = "D")
+        val def = macroLetter(label = "d", displayText = "D")
         assertEquals("d", def.character)
-        assertEquals("1", def.punctuation)
+        assertEquals("1", def.altLabel)
     }
 
     // ==================== 分体键盘的手动分界 splitAfter ====================
@@ -594,7 +600,7 @@ class LayoutJsonUtilsTest {
     @Test
     fun splitAfterIsParsedIntoTheKeyDef() {
         val parsed = LayoutJsonUtils.parseKeyJsonArray(
-            row("""[{"type": "AlphabetKey", "main": "g", "alt": "5", "splitAfter": true}]""")
+            row("""[{"type": "MacroKey", "label": "g", "altLabel": "5", "tap": {"macro": [{"type": "tap", "keys": [{"fcitx": "g"}]}]}, "splitAfter": true}]""")
         )
         val def = LayoutJsonUtils.createKeyDef(parsed[0])
         assertEquals(true, def?.splitAfter)
@@ -603,12 +609,12 @@ class LayoutJsonUtilsTest {
     @Test
     fun absentOrFalseSplitAfterLeavesTheFlagOff() {
         val absent = LayoutJsonUtils.parseKeyJsonArray(
-            row("""[{"type": "AlphabetKey", "main": "g", "alt": "5"}]""")
+            row("""[{"type": "MacroKey", "label": "g", "altLabel": "5", "tap": {"macro": [{"type": "tap", "keys": [{"fcitx": "g"}]}]}}]""")
         )
         assertEquals(false, LayoutJsonUtils.createKeyDef(absent[0])?.splitAfter)
 
         val explicitFalse = LayoutJsonUtils.parseKeyJsonArray(
-            row("""[{"type": "AlphabetKey", "main": "g", "alt": "5", "splitAfter": false}]""")
+            row("""[{"type": "MacroKey", "label": "g", "altLabel": "5", "tap": {"macro": [{"type": "tap", "keys": [{"fcitx": "g"}]}]}, "splitAfter": false}]""")
         )
         assertEquals(false, LayoutJsonUtils.createKeyDef(explicitFalse[0])?.splitAfter)
     }
@@ -624,7 +630,7 @@ class LayoutJsonUtilsTest {
         // 同一个键：勾选 / 未勾选，序列化结果只差这一个字段。
         fun defWith(splitAfter: Boolean): KeyDef {
             val parsed = LayoutJsonUtils.parseKeyJsonArray(
-                row("""[{"type": "AlphabetKey", "main": "g", "alt": "5"}]""")
+                row("""[{"type": "MacroKey", "label": "g", "altLabel": "5", "tap": {"macro": [{"type": "tap", "keys": [{"fcitx": "g"}]}]}}]""")
             )
             return LayoutJsonUtils.createKeyDef(parsed[0])!!.apply { this.splitAfter = splitAfter }
         }
@@ -640,7 +646,7 @@ class LayoutJsonUtilsTest {
     @Test
     fun splitAfterSurvivesAJsonRoundTrip() {
         val parsed = LayoutJsonUtils.parseKeyJsonArray(
-            row("""[{"type": "AlphabetKey", "main": "g", "alt": "5", "splitAfter": true}]""")
+            row("""[{"type": "MacroKey", "label": "g", "altLabel": "5", "tap": {"macro": [{"type": "tap", "keys": [{"fcitx": "g"}]}]}, "splitAfter": true}]""")
         )
         val def = LayoutJsonUtils.createKeyDef(parsed[0])!!
         // keyDefToJson 产出的是编辑器内部用的 Map，转成 JSON 对象即"保存进文件"的形状。
@@ -657,7 +663,7 @@ class LayoutJsonUtilsTest {
     @Test
     fun splitRowDisabledIsParsedAndWrittenOnTheRowFirstKey() {
         val parsed = LayoutJsonUtils.parseKeyJsonArray(
-            row("""[{"type":"AlphabetKey","main":"a","alt":"1","splitRowDisabled":true}]""")
+            row("""[{"type":"MacroKey","label":"a","altLabel":"1","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"a"}]}]},"splitRowDisabled":true}]""")
         )
         val def = LayoutJsonUtils.createKeyDef(parsed.single())!!
         assertTrue(def.splitRowDisabled)
@@ -669,7 +675,7 @@ class LayoutJsonUtilsTest {
     fun hiddenLanguageKeyDoesNotLoseTheSplitRowSetting() {
         val parsed = LayoutJsonUtils.parseKeyJsonArray(
             row(
-                """[{"type":"LanguageKey","splitRowDisabled":true},{"type":"AlphabetKey","main":"a","alt":"1"}]"""),
+                """[{"type":"LanguageKey","splitRowDisabled":true},{"type":"MacroKey","label":"a","altLabel":"1","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"a"}]}]}}]"""),
             showLangSwitch = false
         )
         assertEquals(1, parsed.size)
@@ -687,8 +693,8 @@ class LayoutJsonUtilsTest {
             mapOf(
                 "rime:__variant__:split" to listOf(
                     listOf(
-                        mapOf("type" to "AlphabetKey", "main" to "a", "splitRowDisabled" to true),
-                        mapOf("type" to "AlphabetKey", "main" to "b")
+                        mapOf("type" to "MacroKey", "label" to "a", "tap" to mapOf("macro" to listOf(mapOf("type" to "tap", "keys" to listOf(mapOf("fcitx" to "a"))))), "splitRowDisabled" to true),
+                        mapOf("type" to "MacroKey", "label" to "b", "tap" to mapOf("macro" to listOf(mapOf("type" to "tap", "keys" to listOf(mapOf("fcitx" to "b"))))))
                     )
                 )
             )

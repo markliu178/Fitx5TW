@@ -206,7 +206,7 @@ class LayoutDraftJsonCacheTest {
     @Test fun backgroundEncodingMatchesTheExistingExporterIncludingNestedAndSplitData() = runBlocking(ui) {
         val manager = manager("正文".repeat(100))
         manager.entries["rime:方案:__variant__:split"] = mutableListOf(mutableListOf(mutableMapOf(
-            "type" to "AlphabetKey", "main" to "n", "alt" to "N", "displayText" to mapOf("方案" to "字"))))
+            "type" to "MacroKey", "label" to "n", "altLabel" to "N", "tap" to mapOf("macro" to emptyList<Any>()), "displayText" to mapOf("方案" to "字"))))
         manager.layoutHeightPercentOverrides["rime"] = 45
         manager.layoutHeightPercentOverridesLandscape["rime"] = 25
         manager.setLayoutAuxBarConfig("rime", AuxBarConfig(AuxBarPosition.Right, 15f))

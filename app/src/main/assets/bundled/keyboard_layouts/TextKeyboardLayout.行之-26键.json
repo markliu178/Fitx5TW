@@ -205,7 +205,7 @@
       {"type":"MacroKey","label":"空","weight":0.124,"tap":{"macro":[{"type":"text","text":"[汗]"}]}},
       {"type":"MacroKey","label":"空","weight":0.124,"tap":{"macro":[{"type":"text","text":"[OK]"}]}},
       {"type":"MacroKey","label":"空","weight":0.124,"tap":{"macro":[{"type":"text","text":"\u0014\u0015"}]}},
-      {"type":"MacroKey","label":"空","weight":0.124,"tap":{"macro":[{"type":"text","text":"[机智]"}]},"composeOverride":{"alt":"/","main":"?","type":"AlphabetKey","independentColor":false}},
+      {"type":"MacroKey","label":"空","weight":0.124,"tap":{"macro":[{"type":"text","text":"[机智]"}]},"composeOverride":{"type":"MacroKey","label":"?","altLabel":"/","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"?"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"/"}]}]},"independentColor":false}},
       {"type":"MacroKey","label":"空","weight":0.124,"tap":{"macro":[{"type":"text","text":"^"}]}},
       {"type":"MacroKey","label":"空","weight":0.124,"tap":{"macro":[{"type":"text","text":"]"}]}},
       {"type":"MacroKey","label":"空","weight":0.124,"tap":{"macro":[{"type":"text","text":"["}]}},
@@ -323,7 +323,7 @@
       {"type":"MacroKey","label":"\"","altLabel":"'","weight":0.087,"tap":{"macro":[{"type":"text","text":"\""}]},"swipe":{"macro":[{"type":"text","text":"'"}]},"backgroundColorMonet":"theme:altKeyBackgroundColor"},
       {"type":"MacroKey","label":"-","altLabel":"_","weight":0.087,"tap":{"macro":[{"type":"text","text":"-"}]},"swipe":{"macro":[{"type":"text","text":"_"}]},"backgroundColorMonet":"theme:altKeyBackgroundColor"},
       {"type":"MacroKey","label":"=","altLabel":"+","weight":0.087,"tap":{"macro":[{"type":"text","text":"="}]},"swipe":{"macro":[{"type":"text","text":"+"}]},"backgroundColorMonet":"theme:altKeyBackgroundColor"},
-      {"type":"MacroKey","label":"\\","altLabel":"|","weight":0.087,"tap":{"macro":[{"type":"text","text":"\\"}]},"swipe":{"macro":[{"type":"text","text":"|"}]},"composeOverride":{"alt":"/","main":"?","type":"AlphabetKey","independentColor":false},"backgroundColorMonet":"theme:altKeyBackgroundColor"},
+      {"type":"MacroKey","label":"\\","altLabel":"|","weight":0.087,"tap":{"macro":[{"type":"text","text":"\\"}]},"swipe":{"macro":[{"type":"text","text":"|"}]},"composeOverride":{"type":"MacroKey","label":"?","altLabel":"/","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"?"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"/"}]}]},"independentColor":false},"backgroundColorMonet":"theme:altKeyBackgroundColor"},
       {"type":"MacroKey","label":".","weight":0.005,"tap":{"macro":[{"type":"text","text":""}]},"textColorMonet":"theme:backgroundColor","altTextColor":-1,"backgroundColorMonet":"theme:backgroundColor","shadowColorMonet":"theme:backgroundColor"}
     ]
   ],
@@ -433,7 +433,7 @@
       {"type":"MacroKey","label":"呲牙","altLabel":"ʷ","weight":0.099,"tap":{"macro":[{"type":"text","text":"[呲牙]"}]}},
       {"type":"MacroKey","label":"敲打","altLabel":"ʷ","weight":0.099,"tap":{"macro":[{"type":"text","text":"[敲打]"}]}},
       {"type":"MacroKey","label":"OK","altLabel":"ʷ","tap":{"macro":[{"type":"text","text":"[OK]"}]}},
-      {"type":"MacroKey","label":"机智","altLabel":"ʷ","weight":0.099,"tap":{"macro":[{"type":"text","text":"[机智]"}]},"composeOverride":{"alt":"/","main":"?","type":"AlphabetKey","independentColor":false}},
+      {"type":"MacroKey","label":"机智","altLabel":"ʷ","weight":0.099,"tap":{"macro":[{"type":"text","text":"[机智]"}]},"composeOverride":{"type":"MacroKey","label":"?","altLabel":"/","tap":{"macro":[{"type":"tap","keys":[{"fcitx":"?"}]}]},"swipe":{"macro":[{"type":"tap","keys":[{"fcitx":"/"}]}]},"independentColor":false}},
       {"type":"MacroKey","label":"·","altLabel":"ʷ","weight":0.099,"tap":{"macro":[{"type":"text","text":"^"}]}},
       {"type":"MacroKey","label":"·","altLabel":"ʷ","weight":0.099,"tap":{"macro":[{"type":"text","text":"]"}]}},
       {"type":"MacroKey","label":"·","altLabel":"ʷ","tap":{"macro":[{"type":"text","text":"["}]}},
