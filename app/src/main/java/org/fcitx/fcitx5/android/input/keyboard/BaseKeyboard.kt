@@ -270,7 +270,9 @@ abstract class BaseKeyboard(
     private data class SpaceKeyEntry(
         val keyView: KeyView,
         val swipeAction: MacroAction?,
-        val swipeStepDp: Float
+        val swipeStepDp: Float,
+        val swipeUpDownStepDp: Float,
+        val secondaryDeadzone: Float
     )
 
     private val spaceKeys = mutableListOf<SpaceKeyEntry>()
@@ -288,18 +290,24 @@ abstract class BaseKeyboard(
     /**
      * 按当前开关设定空格键的两轴阈值。两种模式互斥，所以同一时刻只有一套阈值生效。
      *
-     * 光标模式横向每格阈值由「左右滑动速度」（dp）决定，默认 16dp 与原先
-     * `spaceCursorSwipeThreshold` 一致；划动模式左右滑动定制已移除，横向始终禁用，
-     * 纵向用常规输入阈值（与其它键的 [KeyDef.Behavior.Swipe] 一致）。
+     * 光标模式横向/纵向每格阈值分别由「左右滑动步距」「上下滑动步距」（dp）决定，
+     * 默认 16dp / 15dp；划动模式左右滑动定制已移除，横向始终禁用，纵向用常规输入阈值
+     * （与其它键的 [KeyDef.Behavior.Swipe] 一致）。
      */
-    private fun applySpaceSwipeThresholds(view: KeyView, swipeStepDp: Float) {
+    private fun applySpaceSwipeThresholds(
+        view: KeyView,
+        swipeStepDp: Float,
+        swipeUpDownStepDp: Float
+    ) {
         // 空格滑动按「每轴每次事件最多一步」消费，丢弃不足一格的余量。
         view.swipeStepClampToOne = true
         if (spaceSwipeMoveCursor.getValue()) {
             view.swipeThresholdX = dp(
                 swipeStepDp.coerceIn(MIN_SWIPE_LEFT_STEP_DP, MAX_SWIPE_LEFT_STEP_DP)
             )
-            view.swipeThresholdY = selectionSwipeThreshold * 1.5f
+            view.swipeThresholdY = dp(
+                swipeUpDownStepDp.coerceIn(MIN_SWIPE_LEFT_STEP_DP, MAX_SWIPE_LEFT_STEP_DP)
+            )
         } else {
             view.swipeThresholdX = disabledSwipeThreshold
             view.swipeThresholdY = inputSwipeThreshold
@@ -313,14 +321,24 @@ abstract class BaseKeyboard(
      * 是 data class，其 `equals` 会逐字段比较，两个内容相同的条目（同一布局里多个空格键
      * 配了同一动作）会互相匹配到对方的槽位，把动作写到错的视图上。
      */
-    private fun registerSpaceKeyEntry(view: KeyView, swipeAction: MacroAction?, swipeStepDp: Float) {
+    private fun registerSpaceKeyEntry(
+        view: KeyView,
+        swipeAction: MacroAction?,
+        swipeStepDp: Float,
+        swipeUpDownStepDp: Float,
+        secondaryDeadzone: Float
+    ) {
         for (i in spaceKeys.indices) {
             if (spaceKeys[i].keyView === view) {
-                spaceKeys[i] = SpaceKeyEntry(view, swipeAction, swipeStepDp)
+                spaceKeys[i] = SpaceKeyEntry(
+                    view, swipeAction, swipeStepDp, swipeUpDownStepDp, secondaryDeadzone
+                )
                 return
             }
         }
-        spaceKeys.add(SpaceKeyEntry(view, swipeAction, swipeStepDp))
+        spaceKeys.add(
+            SpaceKeyEntry(view, swipeAction, swipeStepDp, swipeUpDownStepDp, secondaryDeadzone)
+        )
     }
 
     /**
@@ -338,7 +356,7 @@ abstract class BaseKeyboard(
         // 手势"与阈值。已记录的基线也要一起更新，否则下一次重绑会从基线恢复出旧值。
         spaceKeys.forEach { entry ->
             entry.keyView.swipeEnabled = spaceSwipeEnabledFor(entry.swipeAction)
-            applySpaceSwipeThresholds(entry.keyView, entry.swipeStepDp)
+            applySpaceSwipeThresholds(entry.keyView, entry.swipeStepDp, entry.swipeUpDownStepDp)
             gestureBaselines[entry.keyView]?.let { baseline ->
                 gestureBaselines[entry.keyView] = baseline.copy(
                     swipeEnabled = entry.keyView.swipeEnabled,
@@ -404,7 +422,6 @@ abstract class BaseKeyboard(
     private var backspaceClearPopup: PopupWindow? = null
     private var backspaceClearTriggered = false
 
-    private val selectionSwipeThreshold = dp(10f)
     private val inputSwipeThreshold = dp(36f)
 
     // a rather large threshold effectively disables swipe of the direction
@@ -495,10 +512,7 @@ abstract class BaseKeyboard(
     private companion object {
         const val MAX_CACHED_ROWS = 12
 
-        /** 空格二维滑动时，副轴累计位移超过该「格数」后才开始生效（主加副）。 */
-        const val SPACE_SWIPE_SECONDARY_DEADZONE_STEPS = 1.5f
-
-        /** 主轴切换滞回：另一轴要超过主轴这么多倍、且多出若干格才换主。 */
+        /** 空格二维滑动：主轴切换滞回，另一轴超过主轴这么多倍并多出若干格才换主。 */
         const val SPACE_SWIPE_PRIMARY_SWAP_RATIO = 1.25f
         const val SPACE_SWIPE_PRIMARY_SWAP_MARGIN_STEPS = 0.5f
     }
@@ -632,9 +646,15 @@ abstract class BaseKeyboard(
                     val swipeAction = (def as? SpaceKey)?.swipe
                     val swipeStepDp = (def as? SpaceKey)?.swipeLeftStepDp
                         ?: DEFAULT_SPACE_SWIPE_STEP_DP
-                    registerSpaceKeyEntry(keyView, swipeAction, swipeStepDp)
+                    val swipeUpDownStepDp = (def as? SpaceKey)?.swipeUpDownStepDp
+                        ?: DEFAULT_SPACE_SWIPE_UPDOWN_STEP_DP
+                    val secondaryDeadzone = (def as? SpaceKey)?.swipeSecondaryDeadzone
+                        ?: DEFAULT_SPACE_SWIPE_SECONDARY_DEADZONE
+                    registerSpaceKeyEntry(
+                        keyView, swipeAction, swipeStepDp, swipeUpDownStepDp, secondaryDeadzone
+                    )
                     keyView.swipeEnabled = spaceSwipeEnabledFor(swipeAction)
-                    applySpaceSwipeThresholds(keyView, swipeStepDp)
+                    applySpaceSwipeThresholds(keyView, swipeStepDp, swipeUpDownStepDp)
                     // 复用行不会走 applyBehaviorPopupBindings，重复绑定要在这一起重放
                     // （与划动开关同一理由：视图保留着上次创建时的值）。
                     applySpaceRepeatBinding(keyView)
@@ -1819,15 +1839,21 @@ abstract class BaseKeyboard(
                 val swipeAction = (def as? SpaceKey)?.swipe
                 val swipeStepDp = (def as? SpaceKey)?.swipeLeftStepDp
                     ?: DEFAULT_SPACE_SWIPE_STEP_DP
+                val swipeUpDownStepDp = (def as? SpaceKey)?.swipeUpDownStepDp
+                    ?: DEFAULT_SPACE_SWIPE_UPDOWN_STEP_DP
+                val secondaryDeadzone = (def as? SpaceKey)?.swipeSecondaryDeadzone
+                    ?: DEFAULT_SPACE_SWIPE_SECONDARY_DEADZONE
                 // 自定义空格标签：空/纯空白视为未设置，交回 TextKeyboard 按方案名显示。
                 // 取 activeDef 而不是基础 def：合成态用的是 composeOverride 里的键定义，
                 // 标签也必须跟着换，否则合成时仍显示普通态的标签。
                 (this as? TextKeyView)?.spaceLabelOverride =
                     (activeDef as? SpaceKey)?.label?.takeIf { it.isNotBlank() }
-                registerSpaceKeyEntry(this, swipeAction, swipeStepDp)
+                registerSpaceKeyEntry(
+                    this, swipeAction, swipeStepDp, swipeUpDownStepDp, secondaryDeadzone
+                )
                 swipeEnabled = spaceSwipeEnabledFor(swipeAction)
                 swipeRepeatEnabled = true
-                applySpaceSwipeThresholds(this, swipeStepDp)
+                applySpaceSwipeThresholds(this, swipeStepDp, swipeUpDownStepDp)
                 // 合成态沿用单轴锁定：预编辑只有一行，纵向滑动没有意义。
                 var composingSwipeAxis: SwipeAxis? = null
                 // 非合成态的二维滑动状态：主轴始终生效，副轴越过死区后才生效。
@@ -1925,13 +1951,21 @@ abstract class BaseKeyboard(
                                 }
                             } else {
                                 // 非合成态：两轴可组合。主轴随时生效；副轴要先累计越过
-                                // 死区才生效，避免横滑时的手抖把光标带偏。
+                                // 自定义死区才生效，避免横滑时的手抖把光标带偏。
                                 val ux = if (swipeThresholdX > 0f) {
                                     kotlin.math.abs(event.x - gestureDownX) / swipeThresholdX
                                 } else 0f
                                 val uy = if (swipeThresholdY > 0f) {
                                     kotlin.math.abs(event.y - gestureDownY) / swipeThresholdY
                                 } else 0f
+                                // 主轴只在真正攒够一格后才判定，避免按下瞬间的抖动
+                                // 把方向锁到错误的轴上。
+                                if (primaryAxis == null &&
+                                    (event.countX != 0 || event.countY != 0)
+                                ) {
+                                    primaryAxis =
+                                        if (ux >= uy) SwipeAxis.X else SwipeAxis.Y
+                                }
                                 primaryAxis = when (primaryAxis) {
                                     SwipeAxis.X ->
                                         if (uy > ux * SPACE_SWIPE_PRIMARY_SWAP_RATIO +
@@ -1949,15 +1983,12 @@ abstract class BaseKeyboard(
                                         } else {
                                             SwipeAxis.Y
                                         }
-                                    null -> if (ux >= uy) SwipeAxis.X else SwipeAxis.Y
+                                    null -> null
                                 }
-                                if (primaryAxis == SwipeAxis.X) primaryEverX = true else primaryEverY = true
-                                if (!primaryEverX && ux >= SPACE_SWIPE_SECONDARY_DEADZONE_STEPS) {
-                                    secondaryActivatedX = true
-                                }
-                                if (!primaryEverY && uy >= SPACE_SWIPE_SECONDARY_DEADZONE_STEPS) {
-                                    secondaryActivatedY = true
-                                }
+                                if (primaryAxis == SwipeAxis.X) primaryEverX = true
+                                if (primaryAxis == SwipeAxis.Y) primaryEverY = true
+                                if (ux >= secondaryDeadzone) secondaryActivatedX = true
+                                if (uy >= secondaryDeadzone) secondaryActivatedY = true
                                 var handled = false
                                 if ((primaryEverX || secondaryActivatedX) && event.countX != 0) {
                                     handled = dispatchStep(SwipeAxis.X, event.countX) || handled
@@ -2005,8 +2036,8 @@ abstract class BaseKeyboard(
             } else if (def is BackspaceKey) {
                 swipeEnabled = true
                 swipeRepeatEnabled = true
-                // 删动速度（每字滑动 dp）对清删与滑删都生效：两种模式的横向步进都由该值决定，
-                // 默认 10dp 与原先清删的 selectionSwipeThreshold 一致，不改变默认手感。
+                // 删动步距（每字滑动 dp）对清删与滑删都生效：两种模式的横向步进都由该值
+                // 决定，默认值见 DEFAULT_SWIPE_LEFT_STEP_DP。
                 swipeThresholdX = dp(
                     def.swipeLeftStepDp.coerceIn(
                         MIN_SWIPE_LEFT_STEP_DP,

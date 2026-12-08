@@ -15,6 +15,7 @@ import org.fcitx.fcitx5.android.input.keyboard.BackspaceSwipeLeftMode
 import org.fcitx.fcitx5.android.input.keyboard.DEFAULT_SWIPE_LEFT_STEP_DP
 import org.fcitx.fcitx5.android.input.keyboard.KeyDef
 import org.fcitx.fcitx5.android.input.keyboard.KeyRef
+import org.fcitx.fcitx5.android.input.keyboard.MAX_SPACE_SWIPE_SECONDARY_DEADZONE
 import org.fcitx.fcitx5.android.input.keyboard.MIN_SWIPE_LEFT_STEP_DP
 import org.fcitx.fcitx5.android.input.keyboard.MacroAction
 import org.fcitx.fcitx5.android.input.keyboard.MacroKey
@@ -232,6 +233,50 @@ class LayoutJsonUtilsTest {
         val json = LayoutJsonUtils.keyDefToJson(def)
         assertNull(json["swipe"])
         assertNull(json["swipeLabel"])
+    }
+
+    /**
+     * 空格键的左右步距、上下步距与副轴死区必须能完整往返；默认值不写字段，
+     * 越界值按各自范围夹取。
+     */
+    @Test
+    fun spaceKeySwipeStepsRoundTripAndClamp() {
+        val parsed = LayoutJsonUtils.parseKeyJsonArray(
+            row(
+                """
+                [{
+                  "type": "SpaceKey",
+                  "swipeLeftStepDp": 12.5,
+                  "swipeUpDownStepDp": 9.5,
+                  "swipeSecondaryDeadzone": 2.5
+                }]
+                """.trimIndent()
+            )
+        )
+        val def = LayoutJsonUtils.createKeyDef(parsed[0]) as SpaceKey
+        assertEquals(12.5f, def.swipeLeftStepDp)
+        assertEquals(9.5f, def.swipeUpDownStepDp)
+        assertEquals(2.5f, def.swipeSecondaryDeadzone)
+
+        val json = LayoutJsonUtils.keyDefToJson(def)
+        assertEquals(12.5f, json["swipeLeftStepDp"])
+        assertEquals(9.5f, json["swipeUpDownStepDp"])
+        assertEquals(2.5f, json["swipeSecondaryDeadzone"])
+
+        val defaults = LayoutJsonUtils.createKeyDef(
+            LayoutJsonUtils.parseKeyJsonArray(row("""[{"type": "SpaceKey"}]"""))[0]
+        ) as SpaceKey
+        val defaultJson = LayoutJsonUtils.keyDefToJson(defaults)
+        assertNull(defaultJson["swipeLeftStepDp"])
+        assertNull(defaultJson["swipeUpDownStepDp"])
+        assertNull(defaultJson["swipeSecondaryDeadzone"])
+
+        val clamped = LayoutJsonUtils.createKeyDef(
+            LayoutJsonUtils.parseKeyJsonArray(
+                row("""[{"type": "SpaceKey", "swipeSecondaryDeadzone": 99}]""")
+            )[0]
+        ) as SpaceKey
+        assertEquals(MAX_SPACE_SWIPE_SECONDARY_DEADZONE, clamped.swipeSecondaryDeadzone)
     }
 
     /**

@@ -28,9 +28,13 @@ import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.data.theme.SystemColorResourceId
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.data.theme.ThemeMonet
+import org.fcitx.fcitx5.android.input.keyboard.DEFAULT_SPACE_SWIPE_SECONDARY_DEADZONE
 import org.fcitx.fcitx5.android.input.keyboard.DEFAULT_SPACE_SWIPE_STEP_DP
+import org.fcitx.fcitx5.android.input.keyboard.DEFAULT_SPACE_SWIPE_UPDOWN_STEP_DP
 import org.fcitx.fcitx5.android.input.keyboard.DEFAULT_SWIPE_LEFT_STEP_DP
+import org.fcitx.fcitx5.android.input.keyboard.MAX_SPACE_SWIPE_SECONDARY_DEADZONE
 import org.fcitx.fcitx5.android.input.keyboard.MAX_SWIPE_LEFT_STEP_DP
+import org.fcitx.fcitx5.android.input.keyboard.MIN_SPACE_SWIPE_SECONDARY_DEADZONE
 import org.fcitx.fcitx5.android.input.keyboard.MIN_SWIPE_LEFT_STEP_DP
 import org.fcitx.fcitx5.android.ui.main.settings.behavior.utils.LayoutJsonUtils
 import org.fcitx.fcitx5.android.ui.main.settings.theme.SystemColorResourcePickerDialog
@@ -223,9 +227,15 @@ class KeyEditorForm(
     /** 删动速度：退格键清删/滑删时每删一个字所需的横向滑动距离（dp），越小越快。 */
     private var backspaceSwipeLeftStepDp: Float = DEFAULT_SWIPE_LEFT_STEP_DP
     private var backspaceSwipeLeftStepDpEdit: EditText? = null
-    /** 左右滑动速度：空格光标模式横向每移动一格所需的滑动距离（dp），越小越快。 */
+    /** 左右滑动步距：空格光标模式横向每移动一格所需的滑动距离（dp），越小越快。 */
     private var spaceSwipeLeftStepDp: Float = DEFAULT_SPACE_SWIPE_STEP_DP
     private var spaceSwipeLeftStepDpEdit: EditText? = null
+    /** 上下滑动步距：空格光标模式纵向每移动一行所需的滑动距离（dp），越小越快。 */
+    private var spaceSwipeUpDownStepDp: Float = DEFAULT_SPACE_SWIPE_UPDOWN_STEP_DP
+    private var spaceSwipeUpDownStepDpEdit: EditText? = null
+    /** 副轴死区（格）：二维滑动时副轴累计超过该值才开始移动。 */
+    private var spaceSwipeSecondaryDeadzone: Float = DEFAULT_SPACE_SWIPE_SECONDARY_DEADZONE
+    private var spaceSwipeSecondaryDeadzoneEdit: EditText? = null
     /** 本键四向滑动触发距离（dp/格），越小越灵敏；空串表示沿用默认。 */
     private var swipeStepDpEdit: EditText? = null
     private var macroEditCallback: ((List<Any>) -> Unit)? = null
@@ -463,6 +473,10 @@ class KeyEditorForm(
         backspaceSwipeLeftStepDpEdit = null
         spaceSwipeLeftStepDp = DEFAULT_SPACE_SWIPE_STEP_DP
         spaceSwipeLeftStepDpEdit = null
+        spaceSwipeUpDownStepDp = DEFAULT_SPACE_SWIPE_UPDOWN_STEP_DP
+        spaceSwipeUpDownStepDpEdit = null
+        spaceSwipeSecondaryDeadzone = DEFAULT_SPACE_SWIPE_SECONDARY_DEADZONE
+        spaceSwipeSecondaryDeadzoneEdit = null
         swipeStepDpEdit = null
         macroSwipeUpStepsData = emptyList()
         macroSwipeDownStepsData = emptyList()
@@ -855,24 +869,51 @@ class KeyEditorForm(
                         }
                     }
                 ).forEach { fieldsContainer.addView(it) }
-                // 左右滑动定制已移除：不再显示左/右划宏编辑器，改为「左右滑动速度」调节栏，
-                // 控制光标模式下横向每移动一格所需的滑动距离（仅「滑动空格移动光标」开启时生效）。
+                // 左右滑动定制已移除：不再显示左/右划宏编辑器，改为横向/纵向两套步距，
+                // 外加二维滑动的副轴死区（仅「滑动空格移动光标」开启时生效）。
                 spaceSwipeLeftStepDp = (keyData["swipeLeftStepDp"] as? Number)?.toFloat()
                     ?.coerceIn(MIN_SWIPE_LEFT_STEP_DP, MAX_SWIPE_LEFT_STEP_DP)
                     ?: DEFAULT_SPACE_SWIPE_STEP_DP
-                val spaceStepText = if (spaceSwipeLeftStepDp % 1f == 0f) {
-                    spaceSwipeLeftStepDp.toInt().toString()
-                } else {
-                    spaceSwipeLeftStepDp.toString()
-                }
+                spaceSwipeUpDownStepDp = (keyData["swipeUpDownStepDp"] as? Number)?.toFloat()
+                    ?.coerceIn(MIN_SWIPE_LEFT_STEP_DP, MAX_SWIPE_LEFT_STEP_DP)
+                    ?: DEFAULT_SPACE_SWIPE_UPDOWN_STEP_DP
+                spaceSwipeSecondaryDeadzone =
+                    (keyData["swipeSecondaryDeadzone"] as? Number)?.toFloat()
+                        ?.coerceIn(
+                            MIN_SPACE_SWIPE_SECONDARY_DEADZONE,
+                            MAX_SPACE_SWIPE_SECONDARY_DEADZONE
+                        )
+                        ?: DEFAULT_SPACE_SWIPE_SECONDARY_DEADZONE
+
+                fun stepText(value: Float): String =
+                    if (value % 1f == 0f) value.toInt().toString() else value.toString()
+
                 val (spaceStepContainer, spaceStepEdit) = uiBuilder.createEditField(
                     getString(R.string.text_keyboard_layout_space_swipe_step_dp),
-                    spaceStepText
+                    stepText(spaceSwipeLeftStepDp)
                 )
                 spaceStepEdit.inputType = android.text.InputType.TYPE_CLASS_NUMBER or
                     android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
                 spaceSwipeLeftStepDpEdit = spaceStepEdit
                 fieldsContainer.addView(spaceStepContainer)
+
+                val (upDownContainer, upDownEdit) = uiBuilder.createEditField(
+                    getString(R.string.text_keyboard_layout_space_swipe_updown_step_dp),
+                    stepText(spaceSwipeUpDownStepDp)
+                )
+                upDownEdit.inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                    android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                spaceSwipeUpDownStepDpEdit = upDownEdit
+                fieldsContainer.addView(upDownContainer)
+
+                val (deadzoneContainer, deadzoneEdit) = uiBuilder.createEditField(
+                    getString(R.string.text_keyboard_layout_space_secondary_deadzone),
+                    stepText(spaceSwipeSecondaryDeadzone)
+                )
+                deadzoneEdit.inputType = android.text.InputType.TYPE_CLASS_NUMBER or
+                    android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+                spaceSwipeSecondaryDeadzoneEdit = deadzoneEdit
+                fieldsContainer.addView(deadzoneContainer)
             }
 
             "NumPadKey" -> {
@@ -1280,16 +1321,22 @@ class KeyEditorForm(
             data.containsKey("swipeRight")
 
     /**
-     * 本键四向滑动速度（触发距离 dp/格）。只在配置了任意方向滑动时出现，
+     * 本键四向滑动步距（触发距离 dp/格）。只在配置了任意方向滑动时出现，
      * 同时作用于上/下/左/右；留空表示沿用默认。
+     *
+     * 退格键的左/右滑有独立的删动步距，这里的值实际只管上下滑动，
+     * 所以由调用方传入更准确的标题。
      */
-    private fun addSwipeStepEditor(sourceKeyData: Map<String, Any?>) {
+    private fun addSwipeStepEditor(
+        sourceKeyData: Map<String, Any?>,
+        labelRes: Int = R.string.text_keyboard_layout_swipe_step_dp
+    ) {
         if (!hasAnySwipeAction(sourceKeyData)) return
         val step = (sourceKeyData["swipeStepDp"] as? Number)?.toFloat()
             ?.coerceIn(MIN_SWIPE_LEFT_STEP_DP, MAX_SWIPE_LEFT_STEP_DP)
         val text = step?.let { if (it % 1f == 0f) it.toInt().toString() else it.toString() } ?: ""
         val (container, editText) = uiBuilder.createEditField(
-            getString(R.string.text_keyboard_layout_swipe_step_dp),
+            getString(labelRes),
             text
         )
         editText.inputType = android.text.InputType.TYPE_CLASS_NUMBER or
@@ -1310,7 +1357,10 @@ class KeyEditorForm(
      * 右滑仍按普通宏编辑。删动速度（每字滑动 dp）对两种模式都生效。
      */
     private fun addBackspaceHorizontalSwipeEditors(sourceKeyData: Map<String, Any?>) {
-        addSwipeStepEditor(sourceKeyData)
+        addSwipeStepEditor(
+            sourceKeyData,
+            R.string.text_keyboard_layout_backspace_swipe_updown_step_dp
+        )
         backspaceSwipeLeftMode = (sourceKeyData["swipeLeftMode"] as? String)
             ?.takeIf { it == BACKSPACE_SWIPE_LEFT_INNER }
             ?: BACKSPACE_SWIPE_LEFT_CLEAR
@@ -1426,6 +1476,27 @@ class KeyEditorForm(
                 draft["swipeLeftStepDp"] = spaceStepDp
             } else {
                 draft.remove("swipeLeftStepDp")
+            }
+            val upDownStepDp = spaceSwipeUpDownStepDpEdit?.text?.toString()
+                ?.toFloatOrNull()
+                ?.coerceIn(MIN_SWIPE_LEFT_STEP_DP, MAX_SWIPE_LEFT_STEP_DP)
+                ?: spaceSwipeUpDownStepDp
+            if (upDownStepDp != DEFAULT_SPACE_SWIPE_UPDOWN_STEP_DP) {
+                draft["swipeUpDownStepDp"] = upDownStepDp
+            } else {
+                draft.remove("swipeUpDownStepDp")
+            }
+            val deadzone = spaceSwipeSecondaryDeadzoneEdit?.text?.toString()
+                ?.toFloatOrNull()
+                ?.coerceIn(
+                    MIN_SPACE_SWIPE_SECONDARY_DEADZONE,
+                    MAX_SPACE_SWIPE_SECONDARY_DEADZONE
+                )
+                ?: spaceSwipeSecondaryDeadzone
+            if (deadzone != DEFAULT_SPACE_SWIPE_SECONDARY_DEADZONE) {
+                draft["swipeSecondaryDeadzone"] = deadzone
+            } else {
+                draft.remove("swipeSecondaryDeadzone")
             }
         }
     }

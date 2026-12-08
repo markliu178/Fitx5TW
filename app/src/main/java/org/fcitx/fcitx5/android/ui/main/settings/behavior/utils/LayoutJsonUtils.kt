@@ -183,6 +183,8 @@ object LayoutJsonUtils {
         "swipeLeft",
         "swipeLeftMode",
         "swipeLeftStepDp",
+        "swipeUpDownStepDp",
+        "swipeSecondaryDeadzone",
         "swipeRight",
         "swipe",
         "longPress",
@@ -472,6 +474,8 @@ object LayoutJsonUtils {
             swipeRight = obj["swipeRight"]?.jsonObject?.let { parseMacroAction(it) },
             swipeLeftMode = obj["swipeLeftMode"]?.jsonPrimitive?.contentOrNull,
             swipeLeftStepDp = parseOptionalFloat(obj["swipeLeftStepDp"]),
+            swipeUpDownStepDp = parseOptionalFloat(obj["swipeUpDownStepDp"]),
+            swipeSecondaryDeadzone = parseOptionalFloat(obj["swipeSecondaryDeadzone"]),
             swipeStepDp = parseOptionalFloat(obj["swipeStepDp"]),
             swipe = obj["swipe"]?.jsonObject?.let { parseMacroAction(it) },
             longPress = obj["longPress"]?.jsonObject?.let { parseMacroAction(it) },
@@ -1046,6 +1050,10 @@ object LayoutJsonUtils {
         val swipeLeftMode: String? = null,
         /** 内删时编码光标每移动 1 个字母所需的手指滑动距离（dp）。 */
         val swipeLeftStepDp: Float? = null,
+        /** 空格键上下滑动每移动一行所需距离（dp）。 */
+        val swipeUpDownStepDp: Float? = null,
+        /** 空格键二维滑动时副轴的死区（格）。 */
+        val swipeSecondaryDeadzone: Float? = null,
         /** 本键四向滑动触发距离（dp/格），对应 `KeyDef.swipeStepDp`。 */
         val swipeStepDp: Float? = null,
          val swipe: MacroAction? = null,  // 旧版单一划动宏
@@ -1196,6 +1204,16 @@ object LayoutJsonUtils {
                     json["swipeLeftStepDp"] = keyDef.swipeLeftStepDp
                 } else {
                     json.remove("swipeLeftStepDp")
+                }
+                if (keyDef.swipeUpDownStepDp != DEFAULT_SPACE_SWIPE_UPDOWN_STEP_DP) {
+                    json["swipeUpDownStepDp"] = keyDef.swipeUpDownStepDp
+                } else {
+                    json.remove("swipeUpDownStepDp")
+                }
+                if (keyDef.swipeSecondaryDeadzone != DEFAULT_SPACE_SWIPE_SECONDARY_DEADZONE) {
+                    json["swipeSecondaryDeadzone"] = keyDef.swipeSecondaryDeadzone
+                } else {
+                    json.remove("swipeSecondaryDeadzone")
                 }
             }
             is SymbolKey -> {
@@ -1498,6 +1516,14 @@ object LayoutJsonUtils {
                 // 「左右滑动速度」（swipeLeftStepDp）控制，默认 16dp。
                 swipeLeftStepDp = (key.swipeLeftStepDp ?: DEFAULT_SPACE_SWIPE_STEP_DP)
                     .coerceIn(MIN_SWIPE_LEFT_STEP_DP, MAX_SWIPE_LEFT_STEP_DP),
+                swipeUpDownStepDp = (key.swipeUpDownStepDp ?: DEFAULT_SPACE_SWIPE_UPDOWN_STEP_DP)
+                    .coerceIn(MIN_SWIPE_LEFT_STEP_DP, MAX_SWIPE_LEFT_STEP_DP),
+                swipeSecondaryDeadzone = (key.swipeSecondaryDeadzone
+                    ?: DEFAULT_SPACE_SWIPE_SECONDARY_DEADZONE)
+                    .coerceIn(
+                        MIN_SPACE_SWIPE_SECONDARY_DEADZONE,
+                        MAX_SPACE_SWIPE_SECONDARY_DEADZONE
+                    ),
                 textColor = key.textColor,
                 textColorMonet = key.textColorMonet,
                 backgroundColor = key.backgroundColor,

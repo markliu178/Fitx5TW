@@ -785,9 +785,12 @@
     <string name="text_keyboard_layout_macro_swipe_right_event">Swipe Event (Right)</string>
     <string name="text_keyboard_layout_backspace_swipe_left_clear">Clear Delete</string>
     <string name="text_keyboard_layout_backspace_swipe_left_inner">Swipe Delete</string>
-    <string name="text_keyboard_layout_backspace_swipe_left_step_dp">Delete swipe speed</string>
-    <string name="text_keyboard_layout_space_swipe_step_dp">Horizontal swipe speed</string>
-    <string name="text_keyboard_layout_swipe_step_dp">Swipe speed (dp/step, smaller is more sensitive)</string>
+    <string name="text_keyboard_layout_backspace_swipe_left_step_dp">Delete swipe step</string>
+    <string name="text_keyboard_layout_backspace_swipe_updown_step_dp">Vertical swipe step (dp/step, smaller is more sensitive)</string>
+    <string name="text_keyboard_layout_space_swipe_step_dp">Horizontal swipe step (dp/step, smaller is more sensitive)</string>
+    <string name="text_keyboard_layout_space_swipe_updown_step_dp">Vertical swipe step (dp/step, smaller is more sensitive)</string>
+    <string name="text_keyboard_layout_space_secondary_deadzone">Secondary axis deadzone (steps, smaller follows earlier)</string>
+    <string name="text_keyboard_layout_swipe_step_dp">Swipe step (dp/step, smaller is more sensitive)</string>
     <string name="text_keyboard_layout_row_bottom_margin">Row spacing (bottom margin only, dp)</string>
     <string name="text_keyboard_layout_main_offset_x">Main character horizontal offset (dp)</string>
     <string name="text_keyboard_layout_main_offset_y">Main character vertical offset (dp)</string>

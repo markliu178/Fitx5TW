@@ -327,6 +327,14 @@ const val MAX_SWIPE_LEFT_STEP_DP = 48f
 /** 空格键光标模式横向每移动一格所需滑动距离（dp）的默认值，与原先 spaceCursorSwipeThreshold 一致。 */
 const val DEFAULT_SPACE_SWIPE_STEP_DP = 16f
 
+/** 空格键光标模式纵向每移动一行所需滑动距离（dp）的默认值，与原先纵向阈值（10dp×1.5）一致。 */
+const val DEFAULT_SPACE_SWIPE_UPDOWN_STEP_DP = 15f
+
+/** 空格二维滑动：副轴累计位移超过该「格数」后才开始生效，默认 1.5 格。 */
+const val DEFAULT_SPACE_SWIPE_SECONDARY_DEADZONE = 1.5f
+const val MIN_SPACE_SWIPE_SECONDARY_DEADZONE = 0.5f
+const val MAX_SPACE_SWIPE_SECONDARY_DEADZONE = 5f
+
 enum class BackspaceSwipeLeftMode(val value: String) {
     /** 清删：按下并左滑，按滑动距离删除正文；合成中则取消整段编码。 */
     Clear("clear"),
@@ -515,7 +523,11 @@ class SpaceKey(
     val swipeLabel: String? = null,
     val label: String? = null,
     /** 光标模式下横向每移动一格所需滑动距离（dp）；越小越灵敏。仅「划动空格移动光标」开启时生效。 */
-    val swipeLeftStepDp: Float = DEFAULT_SPACE_SWIPE_STEP_DP
+    val swipeLeftStepDp: Float = DEFAULT_SPACE_SWIPE_STEP_DP,
+    /** 光标模式下纵向每移动一行所需滑动距离（dp）；越小越灵敏。 */
+    val swipeUpDownStepDp: Float = DEFAULT_SPACE_SWIPE_UPDOWN_STEP_DP,
+    /** 二维滑动时副轴的死区（格）：副轴累计位移不超过该值时不参与移动。 */
+    val swipeSecondaryDeadzone: Float = DEFAULT_SPACE_SWIPE_SECONDARY_DEADZONE
 ) : KeyDef(
     if (swipeLabel.isNullOrEmpty()) {
         Appearance.Text(
