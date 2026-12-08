@@ -117,6 +117,7 @@ import splitties.bitflags.hasFlag
 import splitties.dimensions.dp
 import splitties.resources.styledColor
 import timber.log.Timber
+import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -338,6 +339,16 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     /** 当前空格滑动手势是否已按住 Shift；整个手势只注入一次按下和抬起。 */
     private var spaceSwipeSelectionActive = false
+
+    // 空格滑动光标时把手势累积的步数合并后再执行，避免逐事件排队造成积压与跳变。
+    private val cursorSwipePendingLock = Any()
+    private var cursorSwipePendingX = 0
+    private var cursorSwipePendingY = 0
+    private var cursorSwipeJobPending = false
+
+    // 退格滑选手势内最后一次预测的选区。抬手删除以它为准，避免依赖异步的选情报。
+    private var swipeSelectionStart = -1
+    private var swipeSelectionEnd = -1
 
     /**
      * 万象退格保护的 Android 应用层实现（持按住序列，直到手指抬起）。
@@ -1375,17 +1386,148 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     /**
+     * 退格滑动选区。
+     *
+     * 非 JS 编辑器改用与空格+Shift 选区相同的异步键事件（按住 Shift + 方向键），
+     * 不再每一步同步 `InputConnection.setSelection`。后者在 MT 管理器这类重编辑器里
+     * 会阻塞主线程，且事件积压后把位移一次性补偿，表现为卡顿和“滑一点选很多”。
+     */
+    fun moveSelectionBySwipe(offsetStart: Int, offsetEnd: Int = 0) {
+        if (jsAppInputConnection != null) {
+            (jsAppInputConnection as? JsAppInputConnection)?.offsetSelection(offsetStart, offsetEnd)
+            return
+        }
+        val last = selection.latest
+        val start = max(last.start + offsetStart, 0)
+        val end = max(last.end + offsetEnd, 0)
+        // 与 applySelectionOffset 一致：方向不成立时保持不动。
+        if (start > end) return
+        selection.predict(start, end)
+        swipeSelectionStart = start
+        swipeSelectionEnd = end
+        val step = offsetStart + offsetEnd
+        if (step == 0) return
+        val keyCode =
+            if (step < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+        postFcitxJob {
+            beginSpaceSwipeSelection()
+            repeat(abs(step)) {
+                handleArrowKey(keyCode, selecting = true)
+            }
+        }
+    }
+
+    /**
+     * 退格滑动选区抬手：先释放 Shift，再删除选区。
+     *
+     * 删除与方向键放进同一有序队列，保证删除排在所有扩展选区的按键之后；
+     * 是否确有选区用手势内记录的预测范围判断，不依赖异步的选情报。
+     */
+    fun postSelectionSwipeEndAndDelete() {
+        if (jsAppInputConnection != null) {
+            deleteSelection()
+            resetSwipeSelectionTracking()
+            return
+        }
+        val hasSelection = swipeSelectionStart >= 0 && swipeSelectionStart != swipeSelectionEnd
+        postFcitxJob {
+            endSpaceSwipeSelection()
+            if (hasSelection) currentInputConnection?.commitText("", 1)
+        }
+        resetSwipeSelectionTracking()
+    }
+
+    fun resetSwipeSelectionTracking() {
+        swipeSelectionStart = -1
+        swipeSelectionEnd = -1
+    }
+
+    /**
      * 空格滑动移动光标。
      *
-     * 不经引擎转发 DPAD 动作，直接复用 [handleArrowKey] 的编辑器接口（横向走
-     * `InputConnection.setSelection`，纵向按需退化为方向键），避免微信/QQ/MT 管理器
-     * 这类编辑框里因跨进程键事件造成的卡顿、跳字。仍排队执行以保持步进顺序。
+     * 先把同一帧内累积的步数合并，再复用 [handleArrowKey] 的编辑器接口执行：
+     * 横向折算成一次 `setSelection`，纵向仍逐行发送方向键。这样既保留
+     * `setSelection` 对微信/QQ/MT 管理器边界焦点逃逸的规避，又不会因为逐事件排队
+     * 而在重编辑器里积压、跳字。
      */
-    fun postSpaceSwipeCursorDirections(keyCode: Int, count: Int) = postFcitxJob {
-        repeat(count.coerceAtLeast(0)) {
-            backspaceBoundaryGuard.onUserKeyAction()
-            handleArrowKey(keyCode, selecting = false)
+    fun postSpaceSwipeCursorDirections(keyCode: Int, count: Int) {
+        if (count <= 0) return
+        val dx = when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> -count
+            KeyEvent.KEYCODE_DPAD_RIGHT -> count
+            else -> 0
         }
+        val dy = when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> -count
+            KeyEvent.KEYCODE_DPAD_DOWN -> count
+            else -> 0
+        }
+        if (dx == 0 && dy == 0) return
+        val schedule = synchronized(cursorSwipePendingLock) {
+            cursorSwipePendingX += dx
+            cursorSwipePendingY += dy
+            if (!cursorSwipeJobPending) {
+                cursorSwipeJobPending = true
+                true
+            } else false
+        }
+        if (schedule) postFcitxJob { drainSpaceSwipeCursor() }
+    }
+
+    /** 只保留最新目标地清空累积步数；处理期间新到的事件留给下一轮。 */
+    private fun drainSpaceSwipeCursor() {
+        while (true) {
+            var dx = 0
+            var dy = 0
+            val exhausted = synchronized(cursorSwipePendingLock) {
+                if (cursorSwipePendingX == 0 && cursorSwipePendingY == 0) {
+                    cursorSwipeJobPending = false
+                    true
+                } else {
+                    dx = cursorSwipePendingX
+                    dy = cursorSwipePendingY
+                    cursorSwipePendingX = 0
+                    cursorSwipePendingY = 0
+                    false
+                }
+            }
+            if (exhausted) return
+            backspaceBoundaryGuard.onUserKeyAction()
+            if (dx != 0 && abs(dx) >= abs(dy)) {
+                moveCursorHorizontallyBy(dx)
+            } else if (dy != 0) {
+                val keyCode =
+                    if (dy < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
+                repeat(abs(dy)) { handleArrowKey(keyCode, selecting = false) }
+            }
+        }
+    }
+
+    /**
+     * 合并后的横向光标移动：有选区时第一步只折叠到对应一侧，
+     * 其余步数用一次 `setSelection` 到位，语义与逐格 [handleArrowKey] 一致。
+     */
+    private fun moveCursorHorizontallyBy(steps: Int) {
+        val keyCode =
+            if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
+        val ic = currentInputConnection
+        val (start, end) = selection.latest
+        if (jsAppInputConnection != null || ic == null || start < 0 || end < 0) {
+            // 本地编辑器或位置未知时退回逐格路径。
+            repeat(abs(steps)) { handleArrowKey(keyCode, selecting = false) }
+            return
+        }
+        val base = if (steps < 0) start else end
+        val move = if (start == end) abs(steps) else abs(steps) - 1
+        val target = if (steps < 0) base - move else base + move
+        if (target < 0) {
+            // 已到文本开头：与逐格移动一致，停在 0。
+            selection.predict(0)
+            ic.setSelection(0, 0)
+            return
+        }
+        selection.predict(target)
+        ic.setSelection(target, target)
     }
 
     /** 抬手释放也进入同一队列，不能越过尚未执行的方向键。 */

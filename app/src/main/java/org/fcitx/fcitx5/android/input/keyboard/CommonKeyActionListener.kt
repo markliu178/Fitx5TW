@@ -228,6 +228,16 @@ class CommonKeyActionListener :
                 else -> false
             }
             if (!keepsProtection) {
+                // 退格滑选已按住模拟 Shift：手势以其它动作结束时也要释放，
+                // 否则 Shift 会一直按在编辑器里。DeleteSelectionAction 会在下方
+                // 与删除一起排队释放，这里先保证异常结束路径不遗留按住状态。
+                if (backspaceSwipeState == Selection) {
+                    service.postSpaceSwipeSelectionEnd()
+                    if (action !is DeleteSelectionAction) {
+                        backspaceSwipeState = Stopped
+                        service.resetSwipeSelectionTracking()
+                    }
+                }
                 service.backspaceBoundaryGuard.onUserKeyAction()
             }
             when (action) {
@@ -258,14 +268,14 @@ class CommonKeyActionListener :
                                 // must not prevent selecting/deleting the local editor's text.
                                 (service.jsAppInputConnection != null || horizontalCandidate.adapter.total <= 0)
                             ) {
-                                service.applySelectionOffset(action.start, action.end)
+                                service.moveSelectionBySwipe(action.start, action.end)
                                 Selection
                             } else {
                                 Reset
                             }
                         }
                         Selection -> {
-                            service.applySelectionOffset(action.start, action.end)
+                            service.moveSelectionBySwipe(action.start, action.end)
                         }
                         Reset -> {}
                     }
@@ -273,7 +283,7 @@ class CommonKeyActionListener :
                 is DeleteSelectionAction -> {
                     when (backspaceSwipeState) {
                         Stopped -> {}
-                        Selection -> service.deleteSelection()
+                        Selection -> service.postSelectionSwipeEndAndDelete()
                         Reset -> if (action.totalCnt < 0) { // swipe left
                             service.postFcitxJob { reset() }
                         }
