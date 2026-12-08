@@ -1871,7 +1871,10 @@ class TextKeyboard private constructor(
         if (capsState == CapsState.Once) switchCapsState()
     }
 
-    override fun consumeShiftOnce() = resetShiftOnce()
+    override fun consumeShiftAfterNoopSelection() {
+        // 空格滑动选区终点回到起点，等同一次点击 Shift 键：Once 与 Lock 都切回 None。
+        if (capsState != CapsState.None) switchCapsState()
+    }
 
     override fun preprocessMacroAction(
         action: MacroAction,

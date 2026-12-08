@@ -375,12 +375,14 @@ abstract class BaseKeyboard(
         }
         view.repeatEnabled = true
         view.onRepeatListener = { currentView ->
-            // 合成态长按空格：第一次重复负责「上屏候选」，之后不能再继续输出空格，
-            // 否则会变成「上屏候选 + 输出若干空格」。发送前读取状态，发送后立即打断。
-            val wasComposing = getService()?.hasComposingInput() == true
+            // 合成态长按空格：第一次重复负责「上屏候选」，之后必须立即打断，
+            // 否则会继续输出空格，变成「上屏候选 + 输出空格」。
+            // 发送前读取状态（键盘自身的合成标记 + 服务端预编辑缓存任一为真），
+            // 先停重复再发键，保证这一下之后不会再补空格。
+            val wasComposing = composing || getService()?.hasComposingInput() == true
+            if (wasComposing) currentView.stopRepeat()
             // 与空格键的 Behavior.Press 发同一个 keysym，保证重复出来的就是普通空格。
             onAction(KeyAction.SymAction(KeySym(FcitxKeyMapping.FcitxKey_space)))
-            if (wasComposing) view.stopRepeat()
             if (hapticOnRepeat) InputFeedbacks.hapticFeedback(currentView)
         }
     }
@@ -1820,7 +1822,7 @@ abstract class BaseKeyboard(
                 // Track the locked swipe direction to avoid conflicting gestures
                 var swipeDirectionLocked: SwipeAxis? = null
                 var spaceSelectionSwipeActive = false
-                // Shift+空格滑动选区的净步数：终点回到起点（净 0）时抬手消费单击 Shift。
+                // Shift+空格滑动选区的带符号净步数：终点回到起点（净 0）时抬手归位 Shift。
                 var spaceSelectionNetSteps = 0
                 onGestureListener = OnGestureListener { view, event ->
                     // 每次事件都重读开关：设置里切换后无需重建键盘即可生效，且复用的
@@ -1858,7 +1860,8 @@ abstract class BaseKeyboard(
                                             val keyCode = if (countX > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
                                             if (shiftActive) {
                                                 spaceSelectionSwipeActive = true
-                                                spaceSelectionNetSteps += if (countX > 0) countX else -countX
+                                                // 带符号累加：反向滑动要抵掉之前的步数，终点回到起点时才能归零。
+                                                spaceSelectionNetSteps += countX
                                                 getService()?.postSpaceSwipeSelectionDirections(keyCode, countX.absoluteValue)
                                             } else if (!composing) {
                                                 // 非合成态直接改编辑器选区，绕过引擎转发 DPAD 的额外延迟，
@@ -1883,7 +1886,8 @@ abstract class BaseKeyboard(
                                             val keyCode = if (countY > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
                                             if (shiftActive) {
                                                 spaceSelectionSwipeActive = true
-                                                spaceSelectionNetSteps += if (countY > 0) countY else -countY
+                                                // 同上：纵向也按带符号净步数判断是否回到起点。
+                                                spaceSelectionNetSteps += countY
                                                 getService()?.postSpaceSwipeSelectionDirections(keyCode, countY.absoluteValue)
                                             } else if (!composing) {
                                                 getService()?.postSpaceSwipeCursorDirections(keyCode, countY.absoluteValue)
@@ -1908,9 +1912,9 @@ abstract class BaseKeyboard(
                             if (spaceSelectionSwipeActive) {
                                 spaceSelectionSwipeActive = false
                                 getService()?.postSpaceSwipeSelectionEnd()
-                                // 净位移为 0 说明选区终点回到起点，等同一次点击：
-                                // 一并消费单击 Shift，避免锁定状态留在键盘上。
-                                if (spaceSelectionNetSteps == 0) consumeShiftOnce()
+                                // 净位移为 0 说明选区终点回到起点，等同一次点击 Shift：
+                                // 一并把用于选区的 Shift 状态切回去，避免锁定状态留在键盘上。
+                                if (spaceSelectionNetSteps == 0) consumeShiftAfterNoopSelection()
                             }
                             spaceSelectionNetSteps = 0
                             // Reset direction lock on finger up
@@ -3938,12 +3942,12 @@ abstract class BaseKeyboard(
     protected open fun isShiftActive(): Boolean = false
 
     /**
-     * 消费一次单击 Shift（[TextKeyboard] 的 `capsState == Once`）。
+     * 空格滑动选区结束时净位移为 0（终点回到起点）的归位回调。
      *
-     * 空格滑动选区结束时若净位移为 0（终点回到起点），效果等同于一次点击，
-     * 需要把用于选区的 Shift 归位，避免锁定状态残留。
+     * 视作一次 Shift 点击：把当前锁定的 Shift 状态（单击的 Once 或长按的 Lock）
+     * 切回未激活，避免手势结束后锁定状态残留。
      */
-    protected open fun consumeShiftOnce() {}
+    protected open fun consumeShiftAfterNoopSelection() {}
 
     /**
      * 长按重复的这次退格是否会被退格边界保护吞掉——是则不触发按键反馈（震动）。
