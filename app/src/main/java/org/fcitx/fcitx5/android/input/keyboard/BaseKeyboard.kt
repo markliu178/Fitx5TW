@@ -380,7 +380,7 @@ abstract class BaseKeyboard(
             // 发送前读取状态（键盘自身的合成标记 + 服务端预编辑缓存任一为真），
             // 先停重复再发键，保证这一下之后不会再补空格。
             val wasComposing = composing || getService()?.hasComposingInput() == true
-            if (wasComposing) currentView.stopRepeat()
+            if (wasComposing) view.stopRepeat()
             // 与空格键的 Behavior.Press 发同一个 keysym，保证重复出来的就是普通空格。
             onAction(KeyAction.SymAction(KeySym(FcitxKeyMapping.FcitxKey_space)))
             if (hapticOnRepeat) InputFeedbacks.hapticFeedback(currentView)
