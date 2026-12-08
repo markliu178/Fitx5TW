@@ -1123,7 +1123,11 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         }
     }
 
-    private fun handleArrowKey(keyCode: Int, selecting: Boolean = false) {
+    private fun handleArrowKey(
+        keyCode: Int,
+        selecting: Boolean = false,
+        keyEventOnly: Boolean = false
+    ) {
         fun fallback() {
             if (selecting) {
                 if (spaceSwipeSelectionActive) sendSpaceSwipeDirectionKey(keyCode)
@@ -1142,6 +1146,12 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             type == InputType.TYPE_CLASS_TEXT && variation == InputType.TYPE_TEXT_VARIATION_URI
         ) {
             fallback()
+            return
+        }
+        // 空格滑动光标走 Trime 的方式：异步方向键，避免 setSelection 的同步 IPC
+        // 在 MT 管理器等重编辑器里逐格阻塞、掉帧。
+        if (keyEventOnly) {
+            sendDownUpKeyEvents(keyCode)
             return
         }
         // 所有选区导航都由编辑器维护锚点。空格滑动期间 Shift 已持续按住，
@@ -1443,12 +1453,11 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     /**
-     * 空格滑动移动光标。
+     * 空格滑动移动光标，支持同一手势内横纵两个方向组合。
      *
-     * 先把同一帧内累积的步数合并，再复用 [handleArrowKey] 的编辑器接口执行：
-     * 横向折算成一次 `setSelection`，纵向仍逐行发送方向键。这样既保留
-     * `setSelection` 对微信/QQ/MT 管理器边界焦点逃逸的规避，又不会因为逐事件排队
-     * 而在重编辑器里积压、跳字。
+     * 手势层已限制每轴每次事件最多一步；这里把同一帧内累积的步数合并，横向与纵向
+     * 方向键都通过异步键事件发送（Trime 的方式），不再在重编辑器里逐格做同步
+     * `setSelection`，避免 MT 管理器这类编辑器上掉帧、跳字。
      */
     fun postSpaceSwipeCursorDirections(keyCode: Int, count: Int) {
         if (count <= 0) return
@@ -1493,9 +1502,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             }
             if (exhausted) return
             backspaceBoundaryGuard.onUserKeyAction()
-            if (dx != 0 && abs(dx) >= abs(dy)) {
-                moveCursorHorizontallyBy(dx)
-            } else if (dy != 0) {
+            // 两个轴可以同时推进：先横后纵，与手势里「先左滑再上滑」的顺序一致。
+            if (dx != 0) moveCursorHorizontallyBy(dx)
+            if (dy != 0) {
                 val keyCode =
                     if (dy < 0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN
                 repeat(abs(dy)) { handleArrowKey(keyCode, selecting = false) }
@@ -1504,30 +1513,27 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     /**
-     * 合并后的横向光标移动：有选区时第一步只折叠到对应一侧，
-     * 其余步数用一次 `setSelection` 到位，语义与逐格 [handleArrowKey] 一致。
+     * 合并后的横向光标移动，语义与逐格 [handleArrowKey] 一致：有选区时第一步
+     * 只折叠到对应一侧，其余步数继续移动。
+     *
+     * 与 Trime 一致，改用异步方向键而不是 `setSelection`：后者是同步 IPC，
+     * MT 管理器等重编辑器每调用一次都要重排/滚动，逐格调用会明显掉帧。
+     * 文首且无选区时直接跳过，避免 DPAD_LEFT 被编辑框用于焦点导航。
      */
     private fun moveCursorHorizontallyBy(steps: Int) {
         val keyCode =
             if (steps < 0) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_RIGHT
-        val ic = currentInputConnection
         val (start, end) = selection.latest
-        if (jsAppInputConnection != null || ic == null || start < 0 || end < 0) {
-            // 本地编辑器或位置未知时退回逐格路径。
-            repeat(abs(steps)) { handleArrowKey(keyCode, selecting = false) }
-            return
+        if (steps < 0 && start == 0 && end == 0) return
+        if (start >= 0 && end >= 0) {
+            // 提前更新本地位置，让同一手势里的后续批次和文首判断看到最新目标。
+            val base = if (steps < 0) start else end
+            val move = if (start == end) abs(steps) else (abs(steps) - 1).coerceAtLeast(0)
+            selection.predict((base + if (steps < 0) -move else move).coerceAtLeast(0))
         }
-        val base = if (steps < 0) start else end
-        val move = if (start == end) abs(steps) else abs(steps) - 1
-        val target = if (steps < 0) base - move else base + move
-        if (target < 0) {
-            // 已到文本开头：与逐格移动一致，停在 0。
-            selection.predict(0)
-            ic.setSelection(0, 0)
-            return
+        repeat(abs(steps)) {
+            handleArrowKey(keyCode, selecting = false, keyEventOnly = true)
         }
-        selection.predict(target)
-        ic.setSelection(target, target)
     }
 
     /** 抬手释放也进入同一队列，不能越过尚未执行的方向键。 */

@@ -293,6 +293,8 @@ abstract class BaseKeyboard(
      * 纵向用常规输入阈值（与其它键的 [KeyDef.Behavior.Swipe] 一致）。
      */
     private fun applySpaceSwipeThresholds(view: KeyView, swipeStepDp: Float) {
+        // 空格滑动按「每轴每次事件最多一步」消费，丢弃不足一格的余量。
+        view.swipeStepClampToOne = true
         if (spaceSwipeMoveCursor.getValue()) {
             view.swipeThresholdX = dp(
                 swipeStepDp.coerceIn(MIN_SWIPE_LEFT_STEP_DP, MAX_SWIPE_LEFT_STEP_DP)
@@ -492,6 +494,13 @@ abstract class BaseKeyboard(
 
     private companion object {
         const val MAX_CACHED_ROWS = 12
+
+        /** 空格二维滑动时，副轴累计位移超过该「格数」后才开始生效（主加副）。 */
+        const val SPACE_SWIPE_SECONDARY_DEADZONE_STEPS = 1.5f
+
+        /** 主轴切换滞回：另一轴要超过主轴这么多倍、且多出若干格才换主。 */
+        const val SPACE_SWIPE_PRIMARY_SWAP_RATIO = 1.25f
+        const val SPACE_SWIPE_PRIMARY_SWAP_MARGIN_STEPS = 0.5f
     }
 
     private var lastSplitLandscapeState = false
@@ -1819,91 +1828,142 @@ abstract class BaseKeyboard(
                 swipeEnabled = spaceSwipeEnabledFor(swipeAction)
                 swipeRepeatEnabled = true
                 applySpaceSwipeThresholds(this, swipeStepDp)
-                // Track the locked swipe direction to avoid conflicting gestures
-                var swipeDirectionLocked: SwipeAxis? = null
+                // 合成态沿用单轴锁定：预编辑只有一行，纵向滑动没有意义。
+                var composingSwipeAxis: SwipeAxis? = null
+                // 非合成态的二维滑动状态：主轴始终生效，副轴越过死区后才生效。
+                var gestureDownX = 0f
+                var gestureDownY = 0f
+                var primaryAxis: SwipeAxis? = null
+                var primaryEverX = false
+                var primaryEverY = false
+                var secondaryActivatedX = false
+                var secondaryActivatedY = false
                 var spaceSelectionSwipeActive = false
-                // Shift+空格滑动选区的带符号净步数：终点回到起点（净 0）时抬手归位 Shift。
-                var spaceSelectionNetSteps = 0
+                // Shift+空格选区的二维净步数：两轴都回到起点（净 0）时抬手归位 Shift。
+                var spaceSelectionNetX = 0
+                var spaceSelectionNetY = 0
+
+                fun resetSwipeAxes() {
+                    composingSwipeAxis = null
+                    primaryAxis = null
+                    primaryEverX = false
+                    primaryEverY = false
+                    secondaryActivatedX = false
+                    secondaryActivatedY = false
+                }
+
                 onGestureListener = OnGestureListener { view, event ->
                     // 每次事件都重读开关：设置里切换后无需重建键盘即可生效，且复用的
                     // 缓存行也不会拿着旧模式的判断继续跑。
                     val cursorMode = spaceSwipeMoveCursor.getValue()
+
+                    // 单轴一步的分发：Shift 激活时扩选区，其它情况移光标。
+                    fun dispatchStep(axis: SwipeAxis, count: Int): Boolean {
+                        if (count == 0) return false
+                        val keyCode = when (axis) {
+                            SwipeAxis.X -> if (count > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
+                            SwipeAxis.Y -> if (count > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
+                        }
+                        val sym = when (axis) {
+                            SwipeAxis.X -> if (count > 0) FcitxKeyMapping.FcitxKey_Right else FcitxKeyMapping.FcitxKey_Left
+                            SwipeAxis.Y -> if (count > 0) FcitxKeyMapping.FcitxKey_Down else FcitxKeyMapping.FcitxKey_Up
+                        }
+                        val steps = count.absoluteValue
+                        // Shift 激活（单击临时 / 长按锁定）时方向键带 Shift 修饰，
+                        // 服务端据此扩展选区而不是移动光标；滑动本身不消费 Shift，
+                        // 只有随后点击空格/其它键才归位（见 TextKeyboard.onAction）。
+                        if (isShiftActive()) {
+                            spaceSelectionSwipeActive = true
+                            // 带符号累加：反向滑动要抵掉之前的步数，两轴都回到起点时才能归零。
+                            when (axis) {
+                                SwipeAxis.X -> spaceSelectionNetX += count
+                                SwipeAxis.Y -> spaceSelectionNetY += count
+                            }
+                            getService()?.postSpaceSwipeSelectionDirections(keyCode, steps)
+                        } else if (!composing) {
+                            // 非合成态直接改编辑器选区/光标，绕过引擎转发 DPAD 的额外延迟。
+                            getService()?.postSpaceSwipeCursorDirections(keyCode, steps)
+                        } else {
+                            val action = KeyAction.SymAction(KeySym(sym), KeyStates.Virtual)
+                            repeat(steps) { onAction(action) }
+                        }
+                        repeat(steps) {
+                            if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view)
+                        }
+                        return true
+                    }
+
                     when (event.type) {
+                        GestureType.Down -> {
+                            gestureDownX = event.x
+                            gestureDownY = event.y
+                            resetSwipeAxes()
+                            false
+                        }
                         GestureType.Move -> {
                             if (!cursorMode) {
                                 // 划动模式：位移一律不消费，等抬手时按总位移方向判定一次。
                                 // 这里返回 false 也保证 gestureConsumed 不被置位，抬手时
                                 // 才能看到真实的 totalX/totalY。
                                 false
-                            } else {
-                                val countX = event.countX
-                                val countY = event.countY
-
-                                // Lock direction on first swipe
-                                if (swipeDirectionLocked == null && (countX != 0 || countY != 0)) {
-                                    swipeDirectionLocked = if (kotlin.math.abs(countX) >= kotlin.math.abs(countY)) {
-                                        SwipeAxis.X
-                                    } else {
-                                        SwipeAxis.Y
-                                    }
+                            } else if (composing) {
+                                // 合成态：单轴锁定，只处理先动起来的那个方向。
+                                if (composingSwipeAxis == null &&
+                                    (event.countX != 0 || event.countY != 0)
+                                ) {
+                                    composingSwipeAxis =
+                                        if (kotlin.math.abs(event.countX) >= kotlin.math.abs(event.countY)) {
+                                            SwipeAxis.X
+                                        } else {
+                                            SwipeAxis.Y
+                                        }
                                 }
-
-                                // Shift 激活（单击临时 / 长按锁定）时方向键带 Shift 修饰，
-                                // 服务端据此扩展选区而不是移动光标；滑动本身不消费 Shift，
-                                // 只有随后点击空格/其它键才归位（见 TextKeyboard.onAction）。
-                                val shiftActive = isShiftActive()
-                                val handled = when (swipeDirectionLocked) {
-                                    SwipeAxis.X -> {
-                                        if (countX != 0) {
-                                            val sym =
-                                                if (countX > 0) FcitxKeyMapping.FcitxKey_Right else FcitxKeyMapping.FcitxKey_Left
-                                            val keyCode = if (countX > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
-                                            if (shiftActive) {
-                                                spaceSelectionSwipeActive = true
-                                                // 带符号累加：反向滑动要抵掉之前的步数，终点回到起点时才能归零。
-                                                spaceSelectionNetSteps += countX
-                                                getService()?.postSpaceSwipeSelectionDirections(keyCode, countX.absoluteValue)
-                                            } else if (!composing) {
-                                                // 非合成态直接改编辑器选区，绕过引擎转发 DPAD 的额外延迟，
-                                                // 在 MT 管理器等编辑框里更跟手（合成态仍交给引擎维护编码光标）。
-                                                getService()?.postSpaceSwipeCursorDirections(keyCode, countX.absoluteValue)
-                                            } else {
-                                                val action = KeyAction.SymAction(KeySym(sym), KeyStates.Virtual)
-                                                repeat(countX.absoluteValue) { onAction(action) }
-                                            }
-                                            repeat(countX.absoluteValue) {
-                                                if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view)
-                                            }
-                                            true
-                                        } else {
-                                            false
-                                        }
-                                    }
-                                    SwipeAxis.Y -> {
-                                        if (countY != 0) {
-                                            val sym =
-                                                if (countY > 0) FcitxKeyMapping.FcitxKey_Down else FcitxKeyMapping.FcitxKey_Up
-                                            val keyCode = if (countY > 0) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_UP
-                                            if (shiftActive) {
-                                                spaceSelectionSwipeActive = true
-                                                // 同上：纵向也按带符号净步数判断是否回到起点。
-                                                spaceSelectionNetSteps += countY
-                                                getService()?.postSpaceSwipeSelectionDirections(keyCode, countY.absoluteValue)
-                                            } else if (!composing) {
-                                                getService()?.postSpaceSwipeCursorDirections(keyCode, countY.absoluteValue)
-                                            } else {
-                                                val action = KeyAction.SymAction(KeySym(sym), KeyStates.Virtual)
-                                                repeat(countY.absoluteValue) { onAction(action) }
-                                            }
-                                            repeat(countY.absoluteValue) {
-                                                if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view)
-                                            }
-                                            true
-                                        } else {
-                                            false
-                                        }
-                                    }
+                                when (composingSwipeAxis) {
+                                    SwipeAxis.X -> dispatchStep(SwipeAxis.X, event.countX)
+                                    SwipeAxis.Y -> dispatchStep(SwipeAxis.Y, event.countY)
                                     null -> false
+                                }
+                            } else {
+                                // 非合成态：两轴可组合。主轴随时生效；副轴要先累计越过
+                                // 死区才生效，避免横滑时的手抖把光标带偏。
+                                val ux = if (swipeThresholdX > 0f) {
+                                    kotlin.math.abs(event.x - gestureDownX) / swipeThresholdX
+                                } else 0f
+                                val uy = if (swipeThresholdY > 0f) {
+                                    kotlin.math.abs(event.y - gestureDownY) / swipeThresholdY
+                                } else 0f
+                                primaryAxis = when (primaryAxis) {
+                                    SwipeAxis.X ->
+                                        if (uy > ux * SPACE_SWIPE_PRIMARY_SWAP_RATIO +
+                                            SPACE_SWIPE_PRIMARY_SWAP_MARGIN_STEPS
+                                        ) {
+                                            SwipeAxis.Y
+                                        } else {
+                                            SwipeAxis.X
+                                        }
+                                    SwipeAxis.Y ->
+                                        if (ux > uy * SPACE_SWIPE_PRIMARY_SWAP_RATIO +
+                                            SPACE_SWIPE_PRIMARY_SWAP_MARGIN_STEPS
+                                        ) {
+                                            SwipeAxis.X
+                                        } else {
+                                            SwipeAxis.Y
+                                        }
+                                    null -> if (ux >= uy) SwipeAxis.X else SwipeAxis.Y
+                                }
+                                if (primaryAxis == SwipeAxis.X) primaryEverX = true else primaryEverY = true
+                                if (!primaryEverX && ux >= SPACE_SWIPE_SECONDARY_DEADZONE_STEPS) {
+                                    secondaryActivatedX = true
+                                }
+                                if (!primaryEverY && uy >= SPACE_SWIPE_SECONDARY_DEADZONE_STEPS) {
+                                    secondaryActivatedY = true
+                                }
+                                var handled = false
+                                if ((primaryEverX || secondaryActivatedX) && event.countX != 0) {
+                                    handled = dispatchStep(SwipeAxis.X, event.countX) || handled
+                                }
+                                if ((primaryEverY || secondaryActivatedY) && event.countY != 0) {
+                                    handled = dispatchStep(SwipeAxis.Y, event.countY) || handled
                                 }
                                 handled
                             }
@@ -1912,13 +1972,15 @@ abstract class BaseKeyboard(
                             if (spaceSelectionSwipeActive) {
                                 spaceSelectionSwipeActive = false
                                 getService()?.postSpaceSwipeSelectionEnd()
-                                // 净位移为 0 说明选区终点回到起点，等同一次点击 Shift：
+                                // 两轴净位移都为 0 说明选区终点回到起点，等同一次点击 Shift：
                                 // 一并把用于选区的 Shift 状态切回去，避免锁定状态留在键盘上。
-                                if (spaceSelectionNetSteps == 0) consumeShiftAfterNoopSelection()
+                                if (spaceSelectionNetX == 0 && spaceSelectionNetY == 0) {
+                                    consumeShiftAfterNoopSelection()
+                                }
                             }
-                            spaceSelectionNetSteps = 0
-                            // Reset direction lock on finger up
-                            swipeDirectionLocked = null
+                            spaceSelectionNetX = 0
+                            spaceSelectionNetY = 0
+                            resetSwipeAxes()
                             onAction(KeyAction.VoiceInputHoldEnd)
                             // 划动模式：抬手时按纵向总位移触发用户配置的上滑动作，语义与
                             // 其它键的 Behavior.Swipe 一致（一次划动只触发一次）。空格的

@@ -84,6 +84,15 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
     var swipeThresholdY = 24f
 
     /**
+     * 每轴每次事件最多消费一步（Trime 风格），且消费后丢弃不足一格的余量。
+     *
+     * 空格光标/选区按触摸事件逐格移动；若保留余量，系统合并 MotionEvent 时会把
+     * 攒下的位移一次算成多格，表现为「卡一下之后光标/选区猛跳」。置为 true 后
+     * 每次事件每轴最多 ±1 步，跳动幅度与事件数量绑定，不再随事件间隔放大。
+     */
+    var swipeStepClampToOne = false
+
+    /**
      * 按住后滑动模式（候选词手势专用）。
      *
      * 与 [swipeEnabled] 互斥：本模式走自己的分支，不读 [swipeEnabled]，阈值复用
@@ -460,7 +469,8 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
             }
         }
         val remains: Float = unconsumed % threshold
-        val count: Int = (unconsumed / threshold).toInt()
+        val rawCount: Int = (unconsumed / threshold).toInt()
+        val count = if (swipeStepClampToOne) rawCount.coerceIn(-1, 1) else rawCount
         if (count != 0) {
             if (swipeRepeatEnabled && !swipeRepeatTriggered) {
                 swipeRepeatTriggered = true
@@ -471,13 +481,15 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                 repeatJob = null
             }
         }
+        // 夹紧模式丢弃不足一格的余量：一旦凑满一格就重新起算，避免事件合并后补跳。
+        val nextRemainder = if (swipeStepClampToOne && rawCount != 0) 0f else remains
         when (axis) {
             SwipeAxis.X -> {
-                swipeXUnconsumed = remains
+                swipeXUnconsumed = nextRemainder
                 swipeTotalX += count
             }
             SwipeAxis.Y -> {
-                swipeYUnconsumed = remains
+                swipeYUnconsumed = nextRemainder
                 swipeTotalY += count
             }
         }

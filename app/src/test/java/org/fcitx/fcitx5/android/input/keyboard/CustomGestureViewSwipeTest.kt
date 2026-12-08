@@ -166,4 +166,25 @@ class CustomGestureViewSwipeTest {
             h.destroy()
         }
     }
+
+    @Test fun clampedSwipeMovesAtMostOneCellPerEvent() = withLongPressDelay {
+        val h = harness()
+        val twoCells = h.slop * 4f
+        try {
+            h.view.swipeStepClampToOne = true
+            h.touch(MotionEvent.ACTION_DOWN, 50f, 50f)
+            h.idle(60)
+            // 一次事件跨两格：夹紧模式只消费一格，避免事件合并后猛跳。
+            h.touch(MotionEvent.ACTION_MOVE, 50f + twoCells, 50f)
+            h.idle(16)
+            assertEquals("一次事件跨两格也只走一格", 1, h.moveCountX)
+            h.touch(MotionEvent.ACTION_MOVE, 50f + twoCells * 2f, 50f)
+            h.idle(16)
+            assertEquals("下一个事件再走一格", 2, h.moveCountX)
+            h.touch(MotionEvent.ACTION_UP, 50f + twoCells * 2f, 50f)
+            assertEquals("抬手不补格", 2, h.moveCountX)
+        } finally {
+            h.destroy()
+        }
+    }
 }
