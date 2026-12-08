@@ -3,11 +3,8 @@
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Ctrl 符号：上方折线 + 下方短横，和 Shift 的实心箭头区分开。 -->
+    <!-- Ctrl 图标（未锁定）：大写 C 形态的残月，弧度略大、开口朝右。 -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M12,5.2L4.4,12.8h3.1L12,8.3l4.5,4.5h3.1z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M6,16.2h12v2H6z" />
+        android:pathData="M12,4 A8,8 0 1,0 12,20 A8.94,8.94 0 0,1 12,4 Z" />
 </vector>

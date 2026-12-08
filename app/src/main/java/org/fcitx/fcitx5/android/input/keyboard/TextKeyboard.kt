@@ -2270,18 +2270,39 @@ class TextKeyboard private constructor(
     }
 
     /**
-     * 更新 Ctrl/Alt 键的锁定外观。锁定态用强调色着色，未锁定时恢复普通特殊键图标色。
-     * 视图可能因换布局/主题重建，统一在收集后与状态变化时调用。
+     * 更新 Ctrl/Alt 键的锁定外观：锁定态换成实心/填充图标并用强调色着色，
+     * 未锁定时用描边/残月图标与普通特殊键图标色。视图可能因换布局/主题重建，
+     * 统一在收集后与状态变化时调用。
      */
     private fun updateModifierKeys() {
-        fun apply(views: List<ImageView>, locked: Boolean) {
+        fun apply(
+            views: List<ImageView>,
+            locked: Boolean,
+            normalIcon: Int,
+            lockedIcon: Int
+        ) {
+            val icon = if (locked) lockedIcon else normalIcon
             val tint = ColorStateList.valueOf(
                 if (locked) theme.accentKeyBackgroundColor else theme.altKeyTextColor
             )
-            views.forEach { it.imageTintList = tint }
+            views.forEach { view ->
+                // 外观重建（换主题/合成态重绑）会把图标重置成默认图，这里统一按状态重设。
+                view.setImageResource(icon)
+                view.imageTintList = tint
+            }
         }
-        apply(specialKeyViews.ctrl, ctrlLocked)
-        apply(specialKeyViews.alt, altLocked)
+        apply(
+            specialKeyViews.ctrl,
+            ctrlLocked,
+            R.drawable.ic_ctrl_24,
+            R.drawable.ic_ctrl_locked_24
+        )
+        apply(
+            specialKeyViews.alt,
+            altLocked,
+            R.drawable.ic_alt_24,
+            R.drawable.ic_alt_locked_24
+        )
     }
 
     private fun updateCapsButtonIcon() {
