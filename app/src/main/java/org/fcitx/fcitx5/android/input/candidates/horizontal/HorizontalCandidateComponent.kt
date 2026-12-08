@@ -485,6 +485,7 @@ class HorizontalCandidateComponent :
         val commentFont: Typeface,
         val commentSizePx: Int,
         val commentSpacingPx: Int,
+        val splitMultilineComment: Boolean,
     )
 
     private val candidateTextPaint = TextPaint()
@@ -503,7 +504,12 @@ class HorizontalCandidateComponent :
         val commentSizePx = FontProviders.commentFontSizePx(context)
         val commentSpacingPx = candidateCommentSpacingPx(context)
         val epoch = CandidateTextEpoch(
-            candidateFont, candidateSizePx, commentFont, commentSizePx, commentSpacingPx
+            candidateFont,
+            candidateSizePx,
+            commentFont,
+            commentSizePx,
+            commentSpacingPx,
+            horizontalOverflowEnabled,
         )
         if (epoch != candidateTextEpoch) {
             candidateTextEpoch = epoch
@@ -515,21 +521,39 @@ class HorizontalCandidateComponent :
             candidateTextWidthCache.clear()
         }
         return candidateTextWidthCache.getOrPut(candidate) {
-            val text = buildSpannedString {
-                append(candidate.text)
-                if (candidate.comment.isNotBlank()) {
+            if (
+                epoch.splitMultilineComment &&
+                candidate.comment.isNotBlank() && candidate.comment.contains('\n')
+            ) {
+                // 与 CandidateItemUi 的双视图布局一致：正文独占左列，注释宽度取最长行。
+                val body = buildSpannedString {
+                    append(candidate.text)
                     if (candidate.spaceBetweenComment) append('\u2009')
-                    appendCommentGap(commentSpacingPx)
-                    inSpans(
-                        CustomTypefaceSpan(commentFont),
-                        AbsoluteSizeSpan(commentSizePx, false),
-                    ) {
-                        append(candidate.comment)
-                    }
-                    appendCommentGap(commentSpacingPx)
                 }
+                val commentPaint = TextPaint(candidateTextPaint).apply {
+                    typeface = commentFont
+                    textSize = commentSizePx.toFloat()
+                }
+                AutoScaleTextView.measureTextWidth(body, candidateTextPaint) +
+                    AutoScaleTextView.measureTextWidth(candidate.comment, commentPaint) +
+                    commentSpacingPx * 2
+            } else {
+                val text = buildSpannedString {
+                    append(candidate.text)
+                    if (candidate.comment.isNotBlank()) {
+                        if (candidate.spaceBetweenComment) append('\u2009')
+                        appendCommentGap(commentSpacingPx)
+                        inSpans(
+                            CustomTypefaceSpan(commentFont),
+                            AbsoluteSizeSpan(commentSizePx, false),
+                        ) {
+                            append(candidate.comment)
+                        }
+                        appendCommentGap(commentSpacingPx)
+                    }
+                }
+                AutoScaleTextView.measureTextWidth(text, candidateTextPaint)
             }
-            AutoScaleTextView.measureTextWidth(text, candidateTextPaint)
         }
     }
 

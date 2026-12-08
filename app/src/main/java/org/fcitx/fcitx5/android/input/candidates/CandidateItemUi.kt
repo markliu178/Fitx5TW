@@ -17,6 +17,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.Gravity
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.core.text.buildSpannedString
@@ -81,6 +82,26 @@ class CandidateItemUi(
         setTextColor(theme.candidateTextColor)
     }
 
+    private val commentText = view(::AutoScaleTextView) {
+        scaleMode = AutoScaleTextView.Mode.None
+        isSingleLine = false
+        multiLineText = true
+        gravity = gravityCenter
+        visibility = View.GONE
+    }
+
+    /**
+     * 多行注释使用左右两个独立文本视图：注释换行后仍从注释列起点绘制，
+     * 正文与注释块则由这一行容器分别垂直居中。普通单行注释仍全部走 [text]。
+     */
+    private val candidateRow = view(::LinearLayout) {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        isBaselineAligned = false
+        add(text, lParams(wrapContent, matchParent))
+        add(commentText, lParams(wrapContent, wrapContent))
+    }
+
     init {
         applyConfiguredTypeface()
     }
@@ -116,7 +137,7 @@ class CandidateItemUi(
      * 在「挤一行」与「换行/滚动」之间抖动。
      */
     private val content = view(::CandidateOverflowViewport) {
-        add(text, lParams(wrapContent, matchParent) {
+        add(candidateRow, lParams(wrapContent, matchParent) {
             gravity = gravityCenter
         })
     }
@@ -132,22 +153,29 @@ class CandidateItemUi(
         visibility = View.GONE
     }
 
+    private var horizontalOverflowEnabled = false
+
     /**
      * Enable natural-width text and horizontal overflow scrolling for the horizontal candidate bar.
      * Expanded candidate windows intentionally keep the proportional text behavior.
      */
     fun setHorizontalOverflowEnabled(enabled: Boolean) {
+        if (horizontalOverflowEnabled == enabled) return
+        horizontalOverflowEnabled = enabled
         if (enabled) enableHorizontalOverflow() else disableHorizontalOverflow()
+        renderCandidate()
     }
 
     fun enableHorizontalOverflow() {
         text.scaleMode = AutoScaleTextView.Mode.None
+        commentText.scaleMode = AutoScaleTextView.Mode.None
         content.enableOverflow()
         candidateRoot.scrollableViewport = content
     }
 
     fun disableHorizontalOverflow() {
         text.scaleMode = AutoScaleTextView.Mode.Proportional
+        commentText.scaleMode = AutoScaleTextView.Mode.Proportional
         content.disableOverflow()
         candidateRoot.scrollableViewport = null
     }
@@ -323,6 +351,24 @@ class CandidateItemUi(
         val commentSizePx = FontProviders.commentFontSizePx(ctx)
         renderedCommentSignature = commentTypeface to commentSizePx
         val commentGapPx = resolveCommentGapPx()
+        val splitMultilineComment = horizontalOverflowEnabled &&
+            candidate.comment.isNotBlank() && candidate.comment.contains('\n')
+        commentText.visibility = if (splitMultilineComment) View.VISIBLE else View.GONE
+        if (splitMultilineComment) {
+            text.text = buildSpannedString {
+                color(fg) {
+                    append(candidate.text)
+                }
+                if (candidate.spaceBetweenComment) append('\u2009')
+            }
+            commentText.typeface = commentTypeface
+            commentText.setTextSize(TypedValue.COMPLEX_UNIT_PX, commentSizePx.toFloat())
+            commentText.setTextColor(altFg)
+            val gapPx = commentGapPx.toInt()
+            commentText.setPadding(gapPx, 0, gapPx, 0)
+            commentText.text = candidate.comment
+            return
+        }
         text.text = buildSpannedString {
             color(fg) {
                 append(candidate.text)

@@ -86,6 +86,58 @@ class CandidateRenderingStateTest {
         assertEquals(FontProviders.commentFontSizePx(text.context).toFloat(), commentPaint.textSize, 0.01f)
     }
 
+    @Test fun horizontalMultilineCommentUsesIndependentCenteredViews() = fixture { ui, text ->
+        val multiline = CandidateWord("1", "字", "音zi\n辅pb", false)
+        val row = text.parent as ViewGroup
+        val comment = row.getChildAt(1) as AutoScaleTextView
+
+        ui.updateCandidate(multiline)
+        assertEquals(View.GONE, comment.visibility)
+        assertEquals("字音zi\n辅pb", text.text.toString())
+
+        ui.setHorizontalOverflowEnabled(true)
+        assertEquals(View.VISIBLE, comment.visibility)
+        assertEquals("字", text.text.toString())
+        assertEquals(multiline.comment, comment.text.toString())
+        layout(ui)
+        assertTrue("Comment must start in its own column", comment.left >= text.right)
+        val bodyCenter = text.top + text.height / 2
+        val commentCenter = comment.top + comment.height / 2
+        assertTrue(
+            "Body and the multiline comment block must be vertically centered",
+            kotlin.math.abs(bodyCenter - commentCenter) <= 1,
+        )
+
+        ui.setActive(true)
+        assertEquals(ui.theme.genericActiveForegroundColor, comment.currentTextColor)
+
+        ui.updateCandidate(CandidateWord("1", "字", "音zi", false))
+        assertEquals(View.GONE, comment.visibility)
+        assertEquals("字音zi", text.text.toString())
+
+        ui.updateCandidate(multiline)
+        assertEquals(View.VISIBLE, comment.visibility)
+        assertEquals(multiline.comment, comment.text.toString())
+    }
+
+    @Test fun horizontalMultilineCommentTracksFontRefresh() = fixture { ui, text ->
+        ui.setHorizontalOverflowEnabled(true)
+        ui.updateCandidate(CandidateWord("1", "字", "音zi\n辅pb", false))
+        val row = text.parent as ViewGroup
+        val comment = row.getChildAt(1) as AutoScaleTextView
+
+        installFonts(body = Typeface.MONOSPACE, bodySize = 28f, commentSize = 18f)
+        ui.applyConfiguredCommentTypeface(Typeface.SERIF)
+        ui.refreshConfiguredFont()
+
+        assertEquals(Typeface.SERIF, comment.typeface)
+        assertEquals(
+            FontProviders.commentFontSizePx(comment.context).toFloat(),
+            comment.textSize,
+            0.01f,
+        )
+    }
+
     private fun fixture(block: (CandidateItemUi, AutoScaleTextView) -> Unit) {
         val originalFonts = FontProviders.provider
         val controller = Robolectric.buildActivity(Activity::class.java).setup()
@@ -94,7 +146,9 @@ class CandidateRenderingStateTest {
             val ui = CandidateItemUi(controller.get(), ThemePreset.MaterialLight)
             ui.applyConfiguredCommentTypeface(Typeface.SERIF)
             controller.get().setContentView(ui.root)
-            val text = (ui.root.getChildAt(0) as ViewGroup).getChildAt(0) as AutoScaleTextView
+            val content = ui.root.getChildAt(0) as ViewGroup
+            val row = content.getChildAt(0) as ViewGroup
+            val text = row.getChildAt(0) as AutoScaleTextView
             block(ui, text)
         } finally {
             controller.pause().stop().destroy()
