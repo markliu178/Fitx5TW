@@ -1335,7 +1335,20 @@ class TextKeyboard private constructor(
         val space = mutableListOf<TextKeyView>()
         val returnKeys = mutableListOf<ImageView>()
 
+        // 合成态覆盖键的外观沿用基础键的 viewId，单看 tag 会误判；这里按当前生效
+        // 定义收集 composeOverride 为 Ctrl/Alt 的视图，并在 tag 遍历时跳过它们。
+        val activeOverrides = composeActiveOverrides()
+        val overriddenViews = activeOverrides.mapTo(HashSet<View>()) { it.second }
+        activeOverrides.forEach { (def, view) ->
+            when (def) {
+                is CtrlKey -> iconViewOf(view)?.let(ctrl::add)
+                is AltKey -> iconViewOf(view)?.let(alt::add)
+                else -> Unit
+            }
+        }
+
         allViews.forEach { view ->
+            if (view in overriddenViews) return@forEach
             when (view.tag) {
                 R.id.button_caps -> iconViewOf(view)?.let(caps::add)
                 R.id.button_ctrl -> iconViewOf(view)?.let(ctrl::add)
@@ -2206,6 +2219,9 @@ class TextKeyboard private constructor(
         // If a held space key delayed its view replacement, the composition callback refreshed
         // the old instance. Re-apply the scheme label after the new instance enters the tree.
         refreshSpaceLabelFromState()
+        // 特殊键面可能刚被换成新实例（合成态覆盖），重新收集并按当前锁定态刷新图标，
+        // 否则 Ctrl/Alt 的填充态会停留在旧视图上。
+        ensureSpecialKeyViewsInitialized()
     }
 
     private fun transformPopupPreview(c: String): String {

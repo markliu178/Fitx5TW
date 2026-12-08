@@ -2269,6 +2269,21 @@ abstract class BaseKeyboard(
     }
 
     /**
+     * 合成态下由 `composeOverride` 生效的键（覆盖键定义 → 键视图）。
+     *
+     * 覆盖键的外观沿用基础键的 `viewId`，所以仅凭 `view.tag` 无法判断它当前是不是
+     * Ctrl/Alt 等特殊键。子类刷新特殊键面时应按“当前生效定义”收集这些视图。
+     */
+    protected fun composeActiveOverrides(): List<Pair<KeyDef, KeyView>> =
+        if (!composing) {
+            emptyList()
+        } else {
+            composeAwareKeys.mapNotNull { item ->
+                item.baseDef.composeOverride?.let { it to item.keyView }
+            }
+        }
+
+    /**
      * True while [view] is under a finger.
      *
      * Checks both the custom dispatch map (populated only under the vivo keypress workaround)
