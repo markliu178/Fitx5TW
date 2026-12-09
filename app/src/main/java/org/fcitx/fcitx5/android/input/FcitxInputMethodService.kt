@@ -95,6 +95,7 @@ import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
 import org.fcitx.fcitx5.android.input.clipboard.ClipboardSearchController
 import org.fcitx.fcitx5.android.data.clipboard.ClipboardCategory
+import org.fcitx.fcitx5.android.data.clipboard.ClipboardManager
 import org.fcitx.fcitx5.android.input.cursor.CursorRange
 import org.fcitx.fcitx5.android.input.voice.js.JsAppDialog
 import org.fcitx.fcitx5.android.input.voice.js.JsAppInputConnection
@@ -106,6 +107,7 @@ import org.fcitx.fcitx5.android.utils.InputMethodUtil
 import org.fcitx.fcitx5.android.utils.ClipboardSharedContent
 import org.fcitx.fcitx5.android.utils.ClipboardUriStore
 import org.fcitx.fcitx5.android.utils.alpha
+import org.fcitx.fcitx5.android.utils.clipboardManager
 import org.fcitx.fcitx5.android.utils.forceShowSelf
 import org.fcitx.fcitx5.android.utils.inputMethodManager
 import org.fcitx.fcitx5.android.utils.isTypeNull
@@ -1348,6 +1350,30 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         } else {
             dispatchCommitText(text, -1) == CommitRequestResult.REQUEST_ACCEPTED
         }
+    }
+
+    /**
+     * 应用内“粘贴”优先使用剪贴板历史的最新条目。
+     *
+     * 在剪贴板里编辑条目只会更新应用侧历史，不会写回系统剪贴板，系统粘贴因此会拿到
+     * 编辑前的旧内容。这里沿用剪贴板建议条的“所见即所贴”：历史最新条目是文本且与
+     * 系统剪贴板文本不同时，直接提交该文本；URI、富文本或关闭历史记录等场景仍回退到
+     * 系统粘贴，保持原有行为。
+     */
+    fun pasteClipboardHistoryOrSystem(): Boolean {
+        val entry = ClipboardManager.lastEntry
+        val clipText = clipboardManager.primaryClip
+            ?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)?.text?.toString()
+        if (
+            entry != null && !entry.isUriEntry() && entry.text.isNotBlank() &&
+            prefs.clipboard.clipboardListening.getValue() &&
+            clipText != null && entry.text != clipText
+        ) {
+            commitText(entry.text)
+            return true
+        }
+        return currentInputConnection?.performContextMenuAction(android.R.id.paste) ?: false
     }
 
     private fun commitStagedUriContent(staged: ClipboardSharedContent): Boolean {

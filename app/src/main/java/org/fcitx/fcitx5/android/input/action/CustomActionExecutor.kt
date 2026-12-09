@@ -64,7 +64,6 @@ private val SELECTION_CLEARING_EDITS = setOf("copy", "cut", "paste")
 private val EDIT_ACTION_MAP = mapOf(
     "copy" to android.R.id.copy,
     "cut" to android.R.id.cut,
-    "paste" to android.R.id.paste,
     "selectAll" to android.R.id.selectAll,
     "selectall" to android.R.id.selectAll,
     "select_all" to android.R.id.selectAll,
@@ -145,13 +144,18 @@ fun executeMacroSteps(steps: List<MacroStep>, service: FcitxInputMethodService, 
             }
             is MacroStep.Edit -> {
                 if (step.action.isNotBlank()) hasOsLConsumingStep = true
-                val menuId = EDIT_ACTION_MAP[step.action]
-                if (menuId != null) {
-                    service.currentInputConnection?.performContextMenuAction(menuId)
-                    // 复制/剪切/粘贴后取消选区，避免选区一直悬着。
-                    if (step.action.lowercase() in SELECTION_CLEARING_EDITS) {
-                        service.cancelSelection()
+                if (step.action == "paste") {
+                    // 应用内粘贴优先使用编辑后的历史条目，系统剪贴板仍是编辑前的旧内容。
+                    service.pasteClipboardHistoryOrSystem()
+                } else {
+                    val menuId = EDIT_ACTION_MAP[step.action]
+                    if (menuId != null) {
+                        service.currentInputConnection?.performContextMenuAction(menuId)
                     }
+                }
+                // 复制/剪切/粘贴后取消选区，避免选区一直悬着。
+                if (step.action.lowercase() in SELECTION_CLEARING_EDITS) {
+                    service.cancelSelection()
                 }
             }
             is MacroStep.AppAction -> {

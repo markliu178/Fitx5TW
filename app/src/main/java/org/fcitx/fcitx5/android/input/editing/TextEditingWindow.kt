@@ -104,7 +104,7 @@ class TextEditingWindow : InputWindow.ExtendedInputWindow<TextEditingWindow>(Tex
         }
         ui.pasteButton.setOnClickListener {
             userSelection = false
-            service.currentInputConnection?.performContextMenuAction(android.R.id.paste)
+            service.pasteClipboardHistoryOrSystem()
             service.cancelSelection()
             service.inputView?.resetShiftOnceAfterEdit()
         }

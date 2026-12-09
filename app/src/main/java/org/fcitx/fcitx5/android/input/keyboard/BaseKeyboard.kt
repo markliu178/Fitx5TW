@@ -3621,7 +3621,7 @@ abstract class BaseKeyboard(
         when (action.lowercase()) {
             "copy" -> ic.performContextMenuAction(android.R.id.copy)
             "cut" -> ic.performContextMenuAction(android.R.id.cut)
-            "paste" -> ic.performContextMenuAction(android.R.id.paste)
+            "paste" -> service.pasteClipboardHistoryOrSystem()
             "selectall", "select_all" -> ic.performContextMenuAction(android.R.id.selectAll)
             "undo" -> ic.performContextMenuAction(android.R.id.undo)
             "redo" -> ic.performContextMenuAction(android.R.id.redo)
