@@ -544,6 +544,7 @@ object LayoutJsonUtils {
             "combo" -> MacroStep.Combo(obj["keys"]?.jsonArray?.map { parseKeyRef(it.jsonObject) } ?: emptyList())
             "tap" -> MacroStep.Tap(obj["keys"]?.jsonArray?.map { parseKeyRef(it.jsonObject) } ?: emptyList())
             "text" -> MacroStep.Text(obj["text"]?.jsonPrimitive?.content ?: "")
+            "keydelete" -> MacroStep.KeyDelete
             "edit" -> MacroStep.Edit(obj["action"]?.jsonPrimitive?.content ?: "copy")
             "app" -> MacroStep.AppAction(obj["id"]?.jsonPrimitive?.content ?: "theme")
             "layer" -> MacroStep.LayerSwitch(
@@ -1047,9 +1048,9 @@ object LayoutJsonUtils {
         val swipeLeft: MacroAction? = null,
         val swipeRight: MacroAction? = null,
         /**
-         * 左滑事件模式：
-         * - 退格键：clear（清删）/ inner（内删）/ keydelete（键删）
-         * - 宏键：macro（执行左滑宏）/ keydelete（键删）
+         * 左滑事件模式（仅退格键）：clear（清删）/ inner（内删）/ keydelete（键删）。
+         *
+         * 宏键的左滑键删改用左滑宏里的 `keydelete` 步骤表示，不再写这个字段。
          */
         val swipeLeftMode: String? = null,
         /** 内删/键删时每滑动 1 步所需的手指滑动距离（dp）。 */
@@ -1273,13 +1274,6 @@ object LayoutJsonUtils {
                 json["tap"] = macroActionToJson(keyDef.tap)
                 putDirectionalSwipeFieldsForKey(json, keyDef)
                 keyDef.longPress?.let { json["longPress"] = macroActionToJson(it) }
-                // 左滑事件为键删时写出模式并清掉旧左滑宏；默认执行左滑宏时保持不写字段。
-                if (keyDef.swipeLeftMode == MacroSwipeLeftMode.KeyDelete) {
-                    json.remove("swipeLeft")
-                    json["swipeLeftMode"] = keyDef.swipeLeftMode.value
-                } else {
-                    json.remove("swipeLeftMode")
-                }
                 json["weight"] = appearance.percentWidth.takeIf { it != 0.1f }
             }
         }
@@ -1362,6 +1356,9 @@ object LayoutJsonUtils {
             is MacroStep.Text -> JsonObject(mapOf(
                 "type" to JsonPrimitive("text"),
                 "text" to JsonPrimitive(step.text)
+            ))
+            is MacroStep.KeyDelete -> JsonObject(mapOf(
+                "type" to JsonPrimitive("keydelete")
             ))
             is MacroStep.Edit -> JsonObject(mapOf(
                 "type" to JsonPrimitive("edit"),
@@ -1662,7 +1659,6 @@ object LayoutJsonUtils {
                     swipeLeft = key.swipeLeft,
                     swipeRight = key.swipeRight,
                     swipe = directionalLegacyMacro,
-                    swipeLeftMode = MacroSwipeLeftMode.fromValue(key.swipeLeftMode),
                     longPress = key.longPress,
                     percentWidth = key.weight ?: 0.1f,
                     textColor = key.textColor,

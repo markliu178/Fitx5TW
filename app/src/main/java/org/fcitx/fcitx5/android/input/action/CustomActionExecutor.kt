@@ -142,6 +142,9 @@ fun executeMacroSteps(steps: List<MacroStep>, service: FcitxInputMethodService, 
                     }
                 }
             }
+            is MacroStep.KeyDelete -> {
+                // 键删是左滑手势的标记，顺序执行时没有可做的动作。
+            }
             is MacroStep.Edit -> {
                 if (step.action.isNotBlank()) hasOsLConsumingStep = true
                 if (step.action == "paste") {

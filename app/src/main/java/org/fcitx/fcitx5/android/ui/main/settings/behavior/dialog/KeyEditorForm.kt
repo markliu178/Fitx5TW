@@ -217,8 +217,6 @@ class KeyEditorForm(
     // 用一组共享状态即可，保存时按当前键型统一写入 swipeLeft/swipeRight。
     private var horizontalSwipeLeftStepsData: List<Any> = emptyList()
     private var horizontalSwipeRightStepsData: List<Any> = emptyList()
-    /** 宏键左滑事件是否为内置键删（而非执行左滑宏）。 */
-    private var macroLeftSwipeKeyDelete: Boolean = false
 
     /**
      * 退格键左滑事件的内置行为：
@@ -471,7 +469,6 @@ class KeyEditorForm(
         nonMacroSwipeDownStepsData = emptyList()
         horizontalSwipeLeftStepsData = emptyList()
         horizontalSwipeRightStepsData = emptyList()
-        macroLeftSwipeKeyDelete = false
         backspaceSwipeLeftMode = BACKSPACE_SWIPE_LEFT_CLEAR
         backspaceSwipeLeftStepDp = DEFAULT_SWIPE_LEFT_STEP_DP
         backspaceSwipeLeftStepDpEdit = null
@@ -1277,36 +1274,28 @@ class KeyEditorForm(
     /**
      * 左/右滑动作。与上/下滑不同，它们没有对应的键面标签槽位，因此只写宏字段。
      *
-     * 宏键的左滑事件还可以选内置「键删」：按钮改为模式选择器（宏 / 键删），
-     * 选「宏」后接着打开宏编辑器。
+     * 宏键的左滑事件在宏编辑器里选择「键删」步骤即可启用选区删除手势，
+     * 不再是并列的独立模式。
      */
     private fun addHorizontalSwipeMacroEditors(sourceKeyData: Map<String, Any?>) {
         addSwipeStepEditor(sourceKeyData)
         horizontalSwipeLeftStepsData = macroStepsOf(sourceKeyData["swipeLeft"])
         horizontalSwipeRightStepsData = macroStepsOf(sourceKeyData["swipeRight"])
-        val macroLeftSelectable = selectedType == "MacroKey"
-        macroLeftSwipeKeyDelete = macroLeftSelectable &&
-            (sourceKeyData["swipeLeftMode"] as? String) == BACKSPACE_SWIPE_LEFT_KEY_DELETE
-        val leftTitle = getString(R.string.text_keyboard_layout_macro_swipe_left_event)
         createMacroEditorButton(
-            title = leftTitle,
-            previewText = if (macroLeftSwipeKeyDelete) {
-                getString(R.string.text_keyboard_layout_backspace_swipe_left_key_delete)
-            } else {
-                buildMacroPreview(horizontalSwipeLeftStepsData)
-            },
+            title = getString(R.string.text_keyboard_layout_macro_swipe_left_event),
+            previewText = buildMacroPreview(horizontalSwipeLeftStepsData),
             onClick = {
-                if (macroLeftSelectable) {
-                    showMacroLeftSwipeModePicker()
-                } else {
-                    openMacroEditor(horizontalSwipeLeftStepsData, leftTitle, SLOT_SWIPE_LEFT) { newSteps ->
-                        val draft = buildDraftKeyData()
-                        horizontalSwipeLeftStepsData = newSteps
-                        applyHorizontalSwipeDraft(draft)
-                        keyData = draft
-                        rebuildFields()
-                        updateActionButtonState()
-                    }
+                openMacroEditor(
+                    horizontalSwipeLeftStepsData,
+                    getString(R.string.text_keyboard_layout_macro_swipe_left_event),
+                    SLOT_SWIPE_LEFT
+                ) { newSteps ->
+                    val draft = buildDraftKeyData()
+                    horizontalSwipeLeftStepsData = newSteps
+                    applyHorizontalSwipeDraft(draft)
+                    keyData = draft
+                    rebuildFields()
+                    updateActionButtonState()
                 }
             }
         ).forEach { fieldsContainer.addView(it) }
@@ -1330,52 +1319,10 @@ class KeyEditorForm(
         ).forEach { fieldsContainer.addView(it) }
     }
 
-    private fun showMacroLeftSwipeModePicker() {
-        val values = arrayOf(MACRO_SWIPE_LEFT_MACRO, BACKSPACE_SWIPE_LEFT_KEY_DELETE)
-        val labels = arrayOf(
-            getString(R.string.text_keyboard_layout_macro_swipe_left_macro),
-            getString(R.string.text_keyboard_layout_backspace_swipe_left_key_delete)
-        )
-        val current = if (macroLeftSwipeKeyDelete) {
-            BACKSPACE_SWIPE_LEFT_KEY_DELETE
-        } else {
-            MACRO_SWIPE_LEFT_MACRO
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.text_keyboard_layout_macro_swipe_left_event)
-            .setSingleChoiceItems(labels, values.indexOf(current)) { dialog, which ->
-                macroLeftSwipeKeyDelete = values[which] == BACKSPACE_SWIPE_LEFT_KEY_DELETE
-                val draft = buildDraftKeyData()
-                keyData = draft
-                dialog.dismiss()
-                rebuildFields()
-                updateActionButtonState()
-                if (!macroLeftSwipeKeyDelete) {
-                    // 选「宏」后直接进入宏编辑器，省掉一次点击。
-                    openMacroEditor(
-                        horizontalSwipeLeftStepsData,
-                        getString(R.string.text_keyboard_layout_macro_swipe_left_event),
-                        SLOT_SWIPE_LEFT
-                    ) { newSteps ->
-                        val next = buildDraftKeyData()
-                        horizontalSwipeLeftStepsData = newSteps
-                        applyHorizontalSwipeDraft(next)
-                        keyData = next
-                        rebuildFields()
-                        updateActionButtonState()
-                    }
-                }
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
     private fun hasAnySwipeAction(data: Map<String, Any?>): Boolean =
         data.containsKey("swipe") || data.containsKey("swipeUp") ||
             data.containsKey("swipeDown") || data.containsKey("swipeLeft") ||
-            data.containsKey("swipeRight") ||
-            (data["type"] == "MacroKey" &&
-                data["swipeLeftMode"] == BACKSPACE_SWIPE_LEFT_KEY_DELETE)
+            data.containsKey("swipeRight")
 
     /**
      * 本键四向滑动步距（触发距离 dp/格）。只在配置了任意方向滑动时出现，
@@ -1504,9 +1451,6 @@ class KeyEditorForm(
         if (selectedType == "BackspaceKey") {
             // 左滑固定为内置手势，旧布局里的 swipeLeft 宏不再保留。
             draft.remove("swipeLeft")
-        } else if (selectedType == "MacroKey" && macroLeftSwipeKeyDelete) {
-            // 键删：左滑走内置手势，不保存左滑宏。
-            draft.remove("swipeLeft")
         } else if (horizontalSwipeLeftStepsData.isNotEmpty()) {
             draft["swipeLeft"] = mapOf("macro" to horizontalSwipeLeftStepsData)
         } else {
@@ -1516,14 +1460,6 @@ class KeyEditorForm(
             draft["swipeRight"] = mapOf("macro" to horizontalSwipeRightStepsData)
         } else {
             draft.remove("swipeRight")
-        }
-        if (selectedType == "MacroKey") {
-            // 宏键左滑模式仅在键删时写出，默认执行左滑宏（不写字段）。
-            if (macroLeftSwipeKeyDelete) {
-                draft["swipeLeftMode"] = BACKSPACE_SWIPE_LEFT_KEY_DELETE
-            } else {
-                draft.remove("swipeLeftMode")
-            }
         }
         if (selectedType == "BackspaceKey") {
             // swipeLeftMode 仅非清删（Inner/KeyDelete）写出，清删保持默认（不写字段）。
@@ -2321,6 +2257,11 @@ class KeyEditorForm(
             }
         }
         intent.putExtra(MacroEditorDialogFragment.EXTRA_EVENT_TYPE, eventType)
+        // 「键删」只对宏键的左滑事件可用，其它键型/槽位不显示该步骤。
+        intent.putExtra(
+            MacroEditorDialogFragment.EXTRA_ALLOW_KEY_DELETE,
+            selectedType == "MacroKey" && slot == SLOT_SWIPE_LEFT
+        )
         intent.putStringArrayListExtra(
             MacroEditorDialogFragment.EXTRA_LAYOUT_TARGETS,
             ArrayList(availableLayoutTargets)
@@ -2447,6 +2388,7 @@ class KeyEditorForm(
                     val mode = (stepMap["mode"] as? String)?.uppercase() ?: "TO"
                     if (target.isBlank()) "layer($mode)" else "layer($mode):$target"
                 }
+                "keydelete" -> getString(R.string.macro_editor_step_type_key_delete)
                 else -> type
             }
         }
@@ -2817,9 +2759,6 @@ class KeyEditorForm(
 
         /** 退格键左滑事件：键删（左滑用 setSelection 扩选区，抬手删除）。 */
         private const val BACKSPACE_SWIPE_LEFT_KEY_DELETE = "keydelete"
-
-        /** 宏键左滑事件：执行配置的左滑宏（默认）。 */
-        private const val MACRO_SWIPE_LEFT_MACRO = "macro"
 
         /** 行设置写入的行级副标签偏移，编辑单个键时必须原样带回。 */
         private val ROW_SWIPE_OFFSET_FIELDS = listOf(

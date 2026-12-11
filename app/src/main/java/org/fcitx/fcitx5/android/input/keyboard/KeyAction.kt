@@ -22,6 +22,7 @@ import kotlinx.serialization.SerialName
  * - Text: 提交文本
  * - Clipboard: 剪贴板操作（copy/cut/paste/selectAll/undo/redo）
  * - Shortcut: 快捷键（自动展开为 modifier down + key tap + modifier up）
+ * - KeyDelete: 键删标记，只在左滑手势里由键盘接管
  */
 @Serializable
 sealed class MacroStep {
@@ -52,6 +53,16 @@ sealed class MacroStep {
 
     @Serializable @SerialName("layer_switch")
     data class LayerSwitch(val mode: KeyAction.LayerSwitchMode, val target: String) : MacroStep()
+
+    /**
+     * 键删：左滑手势的标记步骤。
+     *
+     * 它本身不是一次可以顺序执行的动作：出现在左滑宏里时，按键手势接管整段滑动
+     * （见 [KeyDef.Behavior.Swipe.leftKeyDelete]）——合成态在预编辑里滑动删编码，
+     * 非合成态用 `setSelection` 扩张编辑器选区、抬手删除。其它场合的宏执行器忽略它。
+     */
+    @Serializable @SerialName("keydelete")
+    data object KeyDelete : MacroStep()
 }
 
 @Serializable

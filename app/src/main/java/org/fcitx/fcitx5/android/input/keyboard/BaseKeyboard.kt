@@ -2209,11 +2209,12 @@ abstract class BaseKeyboard(
                                 return@OnGestureListener true
                             }
                             if (
-                                def.swipeLeftMode == BackspaceSwipeLeftMode.Inner &&
+                                def.swipeLeftMode != BackspaceSwipeLeftMode.Clear &&
                                 horizontal && event.totalX < 0
                             ) {
                                 // 滑动过快、没有产生 Move 快照时，以抬手时的编码光标为
-                                // 起点按总位移删除；仍不回退到清删，避免把整段编码清掉。
+                                // 起点按总位移删除；内删与键删在合成态都按预编辑处理，
+                                // 不回退到清删，避免把整段编码清掉。
                                 val snapshot = getService()?.composingTextSnapshot()
                                 if (snapshot != null) {
                                     getService()?.deleteComposingRange(
@@ -3037,23 +3038,93 @@ abstract class BaseKeyboard(
                             customStep ?: inputSwipeThreshold
                         else disabledSwipeThreshold
                     view.swipeThresholdY = customStep ?: inputSwipeThreshold
-                    // 键删（宏键左滑事件）：锚点取按下时的编辑器光标，steps 只允许在
-                    // [-锚点, 0] 之间变化（向左扩张、右滑回缩）；与退格键的键删共用
-                    // 服务端的 setSelection 流程，抬手时删除选区。
+                    // 键删（宏键左滑事件）：与退格键的键删共用同一套流程。
+                    // - 合成态：滑动只移动编码光标（同滑删），抬手删除预编辑区间；
+                    // - 非合成态：用 setSelection 扩张编辑器选区，抬手删除选区，光标落在
+                    //   选区开头；右滑只回缩到起点。
                     var keyDeleteActive = false
+                    var keyDeleteComposing = false
                     var keyDeleteAnchor = 0
                     var keyDeleteSteps = 0
                     var keyDeleteAxis: SwipeAxis? = null
+                    var keyDeleteStart = 0
+                    var keyDeleteLength = 0
+                    var keyDeleteText: String? = null
+                    var keyDeleteSession = 0L
+                    fun resetKeyDelete() {
+                        keyDeleteActive = false
+                        keyDeleteComposing = false
+                        keyDeleteAnchor = 0
+                        keyDeleteSteps = 0
+                        keyDeleteAxis = null
+                        keyDeleteStart = 0
+                        keyDeleteLength = 0
+                        keyDeleteText = null
+                        keyDeleteSession = 0L
+                    }
+
+                    /** 首次左滑时确定手势模式：合成态优先删预编辑，否则选正文。 */
+                    fun startKeyDelete(): Boolean {
+                        val service = getService() ?: return false
+                        val snapshot = service.composingTextSnapshot()
+                        if (snapshot != null) {
+                            keyDeleteActive = true
+                            keyDeleteComposing = true
+                            keyDeleteStart = snapshot.cursor
+                            keyDeleteLength = snapshot.length
+                            keyDeleteText = snapshot.text
+                            keyDeleteSession = snapshot.session
+                            return true
+                        }
+                        val anchor = service.keyDeleteAnchor() ?: return false
+                        keyDeleteActive = true
+                        keyDeleteComposing = false
+                        keyDeleteAnchor = anchor
+                        return true
+                    }
+
+                    fun stepKeyDelete(countX: Int) {
+                        if (keyDeleteComposing) {
+                            keyDeleteSteps =
+                                (keyDeleteSteps + countX).coerceIn(-keyDeleteStart, 0)
+                            getService()?.moveComposingCursorTo(
+                                keyDeleteStart + keyDeleteSteps,
+                                keyDeleteText.orEmpty(),
+                                keyDeleteSession
+                            )
+                        } else {
+                            keyDeleteSteps =
+                                (keyDeleteSteps + countX).coerceIn(-keyDeleteAnchor, 0)
+                            getService()?.setKeyDeleteSelection(keyDeleteAnchor, keyDeleteSteps)
+                        }
+                    }
+
+                    /** 抬手删除；步数归零表示已回缩到起点，不删除任何内容。 */
+                    fun finishKeyDelete() {
+                        if (keyDeleteActive && keyDeleteSteps != 0) {
+                            if (keyDeleteComposing) {
+                                val target = (keyDeleteStart + keyDeleteSteps)
+                                    .coerceIn(0, keyDeleteLength)
+                                getService()?.deleteComposingRange(
+                                    keyDeleteStart,
+                                    target,
+                                    keyDeleteText.orEmpty(),
+                                    keyDeleteSession
+                                )
+                            } else {
+                                getService()?.deleteSelection()
+                            }
+                        }
+                        // 抬手即结束本次按住序列（与 DeleteSelectionAction 一致）。
+                        getService()?.backspaceBoundaryGuard?.onUserKeyAction()
+                        resetKeyDelete()
+                    }
+
                     val oldOnGestureListener = view.onGestureListener ?: OnGestureListener.Empty
                     view.onGestureListener = OnGestureListener { currentView, event ->
                         when (event.type) {
                             GestureType.Down -> {
-                                if (it.leftKeyDelete) {
-                                    keyDeleteActive = false
-                                    keyDeleteAnchor = 0
-                                    keyDeleteSteps = 0
-                                    keyDeleteAxis = null
-                                }
+                                if (it.leftKeyDelete) resetKeyDelete()
                                 false
                             }
                             GestureType.Move -> {
@@ -3069,23 +3140,9 @@ abstract class BaseKeyboard(
                                             }
                                     }
                                     if (keyDeleteAxis == SwipeAxis.X && countX != 0) {
-                                        if (!keyDeleteActive && countX < 0) {
-                                            // 合成态没有可选的正文，键删不介入，避免破坏引擎
-                                            // 预编辑；此时交给原有宏逻辑处理。
-                                            if (getService()?.composingTextSnapshot() == null) {
-                                                val anchor = getService()?.keyDeleteAnchor()
-                                                if (anchor != null) {
-                                                    keyDeleteActive = true
-                                                    keyDeleteAnchor = anchor
-                                                }
-                                            }
-                                        }
+                                        if (!keyDeleteActive && countX < 0) startKeyDelete()
                                         if (keyDeleteActive) {
-                                            keyDeleteSteps = (keyDeleteSteps + countX)
-                                                .coerceIn(-keyDeleteAnchor, 0)
-                                            getService()?.setKeyDeleteSelection(
-                                                keyDeleteAnchor, keyDeleteSteps
-                                            )
+                                            stepKeyDelete(countX)
                                             if (hapticOnRepeat) {
                                                 InputFeedbacks.hapticFeedback(currentView)
                                             }
@@ -3096,35 +3153,35 @@ abstract class BaseKeyboard(
                             }
                             GestureType.Up -> {
                                 if (keyDeleteActive) {
-                                    // 步数归零表示选区已回缩到起点，不删除任何内容。
-                                    if (keyDeleteSteps != 0) {
-                                        getService()?.deleteSelection()
-                                    }
-                                    // 抬手即结束本次按住序列（与 DeleteSelectionAction 一致）。
-                                    getService()?.backspaceBoundaryGuard?.onUserKeyAction()
-                                    keyDeleteActive = false
-                                    keyDeleteAnchor = 0
-                                    keyDeleteSteps = 0
-                                    keyDeleteAxis = null
+                                    finishKeyDelete()
                                     true
                                 } else {
                                     val horizontal = kotlin.math.abs(event.totalX) >
                                         kotlin.math.abs(event.totalY)
-                                    val horizontalAction = if (horizontal && event.totalX != 0) {
-                                        if (event.totalX < 0) it.leftMacro else it.rightMacro
-                                    } else null
-                                    if (horizontalAction != null) {
-                                        if (!event.consumed) {
-                                            onAction(horizontalAction)
+                                    if (it.leftKeyDelete && horizontal && event.totalX < 0) {
+                                        // 滑动过快、没有产生 Move 快照时，按抬手总位移补一次键删。
+                                        if (startKeyDelete()) {
+                                            stepKeyDelete(event.totalX)
+                                            finishKeyDelete()
                                             true
                                         } else false
                                     } else {
-                                        val action = selectSwipeAction(currentView, event.totalY, it)
-                                        if (!event.consumed && action != null) {
-                                            onAction(action)
-                                            true
+                                        val horizontalAction = if (horizontal && event.totalX != 0) {
+                                            if (event.totalX < 0) it.leftMacro else it.rightMacro
+                                        } else null
+                                        if (horizontalAction != null) {
+                                            if (!event.consumed) {
+                                                onAction(horizontalAction)
+                                                true
+                                            } else false
                                         } else {
-                                            false
+                                            val action = selectSwipeAction(currentView, event.totalY, it)
+                                            if (!event.consumed && action != null) {
+                                                onAction(action)
+                                                true
+                                            } else {
+                                                false
+                                            }
                                         }
                                     }
                                 }
@@ -3619,6 +3676,11 @@ abstract class BaseKeyboard(
                             Timber.v("executeMacro: Text length=%d", step.text.length)
                             commitText(step.text)
                         }
+                        is MacroStep.KeyDelete -> {
+                            // 键删只在左滑手势里生效（见 Behavior.Swipe.leftKeyDelete），
+                            // 顺序执行的宏没有可做的动作。
+                            Timber.v("executeMacro: KeyDelete step ignored")
+                        }
                         is MacroStep.Edit -> {
                             Timber.v("executeMacro: Edit action=%s", step.action)
                             executeEditAction(step.action)
@@ -3672,6 +3734,7 @@ abstract class BaseKeyboard(
                 is MacroStep.Edit -> step.action.isNotBlank()
                 is MacroStep.AppAction -> step.id.isNotBlank()
                 is MacroStep.Shortcut -> true
+                is MacroStep.KeyDelete -> false
                 is MacroStep.LayerSwitch -> false
             }
         }

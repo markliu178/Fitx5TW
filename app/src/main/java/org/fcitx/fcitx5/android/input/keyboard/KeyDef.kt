@@ -415,8 +415,9 @@ open class KeyDef(
             /** Legacy single swipe macro kept for unmigrated layouts. */
             val legacyMacro: KeyAction? = null,
             /**
-             * 左滑事件为内置「键删」：滑动时用 `setSelection` 扩张编辑器选区，
-             * 抬手删除；此时 [leftMacro] 不参与。
+             * 左滑事件为内置「键删」（左滑宏里的 `MacroStep.KeyDelete`）：合成态在
+             * 预编辑里滑动删编码，非合成态用 `setSelection` 扩张编辑器选区、抬手删除；
+             * 此时 [leftMacro] 不参与。
              */
             val leftKeyDelete: Boolean = false,
             /** Function-key direction macros ignore the global swipe direction preference. */

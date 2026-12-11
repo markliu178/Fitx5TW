@@ -782,7 +782,6 @@
     <string name="text_keyboard_layout_macro_swipe_up_event">Swipe Event (Up)</string>
     <string name="text_keyboard_layout_macro_swipe_down_event">Swipe Event (Down)</string>
     <string name="text_keyboard_layout_macro_swipe_left_event">Swipe Event (Left)</string>
-    <string name="text_keyboard_layout_macro_swipe_left_macro">Macro</string>
     <string name="text_keyboard_layout_macro_swipe_right_event">Swipe Event (Right)</string>
     <string name="text_keyboard_layout_backspace_swipe_left_clear">Clear Delete</string>
     <string name="text_keyboard_layout_backspace_swipe_left_inner">Swipe Delete</string>
@@ -860,6 +859,8 @@
     <string name="macro_editor_step_type_down">Press Key</string>
     <string name="macro_editor_step_type_up">Release Key</string>
     <string name="macro_editor_step_type_text">Input Text</string>
+    <string name="macro_editor_step_type_key_delete">Select &amp; Delete</string>
+    <string name="macro_editor_step_key_delete_exclusive">Select &amp; Delete must be the only step in this macro</string>
     <string name="macro_editor_search_key_hint">Search keys…</string>
     <string name="macro_editor_action_copy">Copy</string>
     <string name="macro_editor_action_cut">Cut</string>

@@ -1989,6 +1989,7 @@ class TextKeyboard private constructor(
                 is MacroStep.Text,
                 is MacroStep.Edit,
                 is MacroStep.AppAction,
+                is MacroStep.KeyDelete,
                 is MacroStep.LayerSwitch -> step
             }
         }

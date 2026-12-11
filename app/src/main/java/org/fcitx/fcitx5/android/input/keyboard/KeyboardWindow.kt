@@ -919,6 +919,8 @@ private fun MacroAction.hasExecutableStep(): Boolean {
             is MacroStep.Edit -> step.action.isNotBlank()
             is MacroStep.AppAction -> step.id.isNotBlank()
             is MacroStep.Shortcut -> true
+            // 键删由左滑手势接管，宏本身没有可执行步骤。
+            is MacroStep.KeyDelete -> false
             is MacroStep.LayerSwitch ->
                 step.mode == KeyAction.LayerSwitchMode.BACK || step.target.isNotBlank()
         }

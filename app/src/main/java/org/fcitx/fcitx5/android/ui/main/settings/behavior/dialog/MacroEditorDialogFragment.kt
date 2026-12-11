@@ -120,6 +120,23 @@ class MacroEditorDialogFragment : DialogFragment() {
     private var hasChanges = false
     private var resultSent = false
 
+    /** 调用方是否允许选择「键删」步骤（宏键的左滑事件）。 */
+    private val allowKeyDelete: Boolean
+        get() = arguments?.getBoolean(EXTRA_ALLOW_KEY_DELETE) == true
+
+    private fun stepTypeLabel(type: String): String = getString(
+        when (type) {
+            "combo" -> R.string.macro_editor_step_type_combo
+            "shortcut" -> R.string.macro_editor_step_type_shortcut
+            "edit" -> R.string.macro_editor_step_type_edit
+            "app" -> R.string.macro_editor_step_type_app
+            "layer" -> R.string.macro_editor_step_type_layer
+            "text" -> R.string.macro_editor_step_type_text
+            "keydelete" -> R.string.macro_editor_step_type_key_delete
+            else -> R.string.macro_editor_step_type_tap
+        }
+    )
+
     private fun normalizeLayerMode(raw: String?): String {
         return when (raw?.lowercase()) {
             "osl" -> "osl"
@@ -191,6 +208,7 @@ class MacroEditorDialogFragment : DialogFragment() {
                     is MacroStep.Down -> mapOf("type" to "combo", "keys" to step.keys.map { it.toMap() })
                     is MacroStep.Up -> mapOf("type" to "combo", "keys" to step.keys.map { it.toMap() })
                     is MacroStep.Text -> mapOf("type" to "text", "text" to step.text)
+                    is MacroStep.KeyDelete -> mapOf("type" to "keydelete")
                     is MacroStep.Edit -> mapOf("type" to "edit", "action" to step.action)
                     is MacroStep.AppAction -> mapOf("type" to "app", "id" to step.id)
                     is MacroStep.Shortcut -> mapOf(
@@ -219,6 +237,7 @@ class MacroEditorDialogFragment : DialogFragment() {
                     "down" -> MacroStep.Combo((m["keys"] as? List<Map<*,*>>).toKeyRefs())
                     "up" -> MacroStep.Combo((m["keys"] as? List<Map<*,*>>).toKeyRefs())
                     "text" -> MacroStep.Text(m["text"] as? String ?: "")
+                    "keydelete" -> MacroStep.KeyDelete
                     "edit" -> MacroStep.Edit(m["action"] as? String ?: "paste")
                     "app" -> MacroStep.AppAction(m["id"] as? String ?: "theme")
                     "shortcut" -> {
@@ -254,7 +273,16 @@ class MacroEditorDialogFragment : DialogFragment() {
             return null
         }
 
-        val STEP_TYPES = arrayOf("tap", "combo", "shortcut", "edit", "app", "layer", "text")
+        val STEP_TYPES = arrayOf("tap", "combo", "shortcut", "edit", "app", "layer", "text", "keydelete")
+
+        /** 当前编辑的宏是否允许「键删」步骤（仅宏键的左滑事件）。 */
+        const val EXTRA_ALLOW_KEY_DELETE = "allow_key_delete"
+
+        /** 当前槽位可选的步骤类型；键删只在允许时出现。 */
+        fun stepTypesForSlot(allowKeyDelete: Boolean): Array<String> =
+            if (allowKeyDelete) STEP_TYPES
+            else STEP_TYPES.filter { it != "keydelete" }.toTypedArray()
+
         val KEY_TYPES = arrayOf("fcitx", "android")
 
         /**
@@ -941,6 +969,7 @@ class MacroEditorDialogFragment : DialogFragment() {
         is MacroStep.Down -> MacroStepData("combo", keys = step.keys.map { keyRefToData(it) }.toMutableList())
         is MacroStep.Up -> MacroStepData("combo", keys = step.keys.map { keyRefToData(it) }.toMutableList())
         is MacroStep.Text -> MacroStepData("text", text = step.text)
+        is MacroStep.KeyDelete -> MacroStepData("keydelete")
         is MacroStep.Edit -> MacroStepData("edit", keys = mutableListOf(KeyData("fcitx", step.action)))
         is MacroStep.AppAction -> MacroStepData("app", keys = mutableListOf(KeyData("fcitx", step.id)))
         is MacroStep.Shortcut -> {
@@ -961,6 +990,14 @@ class MacroEditorDialogFragment : DialogFragment() {
     private fun addNewStep() {
         // Validate existing steps
         steps.forEachIndexed { index, step ->
+            if (step.type == "keydelete" && steps.size > 1) {
+                Toast.makeText(
+                    requireContext(),
+                    getString(R.string.macro_editor_step_key_delete_exclusive),
+                    Toast.LENGTH_SHORT
+                ).show()
+                return
+            }
             when (step.type) {
                 "text" -> {
                     if (step.text.isBlank()) {
@@ -1021,6 +1058,14 @@ class MacroEditorDialogFragment : DialogFragment() {
     private fun saveAndFinish() {
         // Validate data
         steps.forEachIndexed { index, step ->
+            if (step.type == "keydelete" && steps.size > 1) {
+                Toast.makeText(
+                    requireContext(),
+                    getString(R.string.macro_editor_step_key_delete_exclusive),
+                    Toast.LENGTH_SHORT
+                ).show()
+                return
+            }
             if (step.type == "text" && step.text.isBlank()) {
                 Toast.makeText(requireContext(), getString(R.string.macro_editor_step_text_empty), Toast.LENGTH_SHORT).show()
                 return
@@ -1200,22 +1245,16 @@ class MacroEditorDialogFragment : DialogFragment() {
             typeSpinner = MaterialSpinner(requireContext(), cornerRadiusDp = 12).apply {
                 layoutParams = LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)
             }
+            // 键删只对宏键的左滑事件开放；其它槽位沿用原来的类型列表。
+            val stepTypes = stepTypesForSlot(allowKeyDelete)
             val typeAdapter = ArrayAdapter(
                 requireContext(),
                 android.R.layout.simple_spinner_item,
-                arrayOf(
-                    getString(R.string.macro_editor_step_type_tap),
-                    getString(R.string.macro_editor_step_type_combo),
-                    getString(R.string.macro_editor_step_type_shortcut),
-                    getString(R.string.macro_editor_step_type_edit),
-                    getString(R.string.macro_editor_step_type_app),
-                    getString(R.string.macro_editor_step_type_layer),
-                    getString(R.string.macro_editor_step_type_text)
-                )
+                stepTypes.map { stepTypeLabel(it) }.toTypedArray()
             )
             typeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
             typeSpinner.adapter = typeAdapter
-            typeSpinner.setSelection(STEP_TYPES.indexOf(step.type))
+            typeSpinner.setSelection(stepTypes.indexOf(step.type).coerceAtLeast(0))
             typeRow.addView(typeSpinner)
             contentRow.addView(typeRow, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
 
@@ -1311,7 +1350,7 @@ class MacroEditorDialogFragment : DialogFragment() {
             typeSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
                     val oldType = step.type
-                    val newType = STEP_TYPES[pos]
+                    val newType = stepTypes[pos]
                     val oldUsesText = oldType in listOf("text", "layer")
                     val newUsesText = newType in listOf("text", "layer")
 
@@ -1361,11 +1400,11 @@ class MacroEditorDialogFragment : DialogFragment() {
                             }
                             .setNegativeButton(R.string.macro_editor_cancel) { _, _ ->
                                 // Revert spinner to old type
-                                typeSpinner.setSelection(STEP_TYPES.indexOf(oldType))
+                                typeSpinner.setSelection(stepTypes.indexOf(oldType).coerceAtLeast(0))
                             }
                             .setOnCancelListener {
                                 // Revert spinner to old type when dialog is cancelled
-                                typeSpinner.setSelection(STEP_TYPES.indexOf(oldType))
+                                typeSpinner.setSelection(stepTypes.indexOf(oldType).coerceAtLeast(0))
                             }
                             .show()
                     } else {

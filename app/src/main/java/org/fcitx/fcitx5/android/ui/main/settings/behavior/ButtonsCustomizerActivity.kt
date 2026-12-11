@@ -899,6 +899,7 @@ class ButtonsCustomizerActivity : SettingsUiActivity() {
                     is MacroStep.AppAction -> "App: ${step.id}"
                     is MacroStep.Shortcut -> "Shortcut: ${step.key}"
                     is MacroStep.Edit -> "Edit: ${step.action}"
+                    is MacroStep.KeyDelete -> "KeyDelete"
                     is MacroStep.Down -> "Down: ${step.keys.size} key(s)"
                     is MacroStep.Up -> "Up: ${step.keys.size} key(s)"
                     is MacroStep.LayerSwitch -> "Layer: ${step.mode}→${step.target}"
