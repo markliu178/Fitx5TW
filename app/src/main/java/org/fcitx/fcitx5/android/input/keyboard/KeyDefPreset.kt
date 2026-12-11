@@ -354,6 +354,27 @@ enum class BackspaceSwipeLeftMode(val value: String) {
     }
 }
 
+/**
+ * 宏键「左滑事件」的模式。
+ *
+ * 与退格键不同，宏键的左滑默认执行配置的宏；开启键删后改为内置的选区删除手势。
+ */
+enum class MacroSwipeLeftMode(val value: String) {
+    /** 执行左滑宏（默认）。 */
+    Macro("macro"),
+
+    /**
+     * 键删：滑动时用 [android.view.inputmethod.InputConnection.setSelection] 向左扩张
+     * 编辑器选区，右滑只回缩到起点；抬手删除选区，光标落在选区开头。
+     */
+    KeyDelete("keydelete");
+
+    companion object {
+        fun fromValue(value: String?): MacroSwipeLeftMode =
+            entries.firstOrNull { it.value == value } ?: Macro
+    }
+}
+
 class BackspaceKey(
     percentWidth: Float = 0.15f,
     variant: Variant = Variant.Alternative,
@@ -829,6 +850,8 @@ class MacroKey(
     val swipeLeft: MacroAction? = null,
     val swipeRight: MacroAction? = null,
     val swipe: MacroAction? = null,
+    /** 左滑事件：执行左滑宏，或内置键删（见 [MacroSwipeLeftMode]）。 */
+    val swipeLeftMode: MacroSwipeLeftMode = MacroSwipeLeftMode.Macro,
     val longPress: MacroAction? = null,
     percentWidth: Float = 0.1f,
     variant: Variant = Variant.Normal,
@@ -862,7 +885,7 @@ class MacroKey(
         ).apply {
             directionalSwipeLabels = swipeUpLabel != null || swipeDownLabel != null
         },
-    buildBehaviors(label, tap, swipeUp, swipeDown, swipeLeft, swipeRight, swipe, longPress),
+    buildBehaviors(label, tap, swipeUp, swipeDown, swipeLeft, swipeRight, swipe, longPress, swipeLeftMode),
     // Popup 候选沿用「实际显示的文本」：显式 displayText 优先，未设置时回落到标签文本，
     // 与改动前（label 即显示文本）的候选列表保持一致。
     buildPopup(popup, tap, displayText?.takeIf { it.isNotEmpty() } ?: label, longPress, longPressLabel)
@@ -939,7 +962,8 @@ class MacroKey(
             swipeLeft: MacroAction?,
             swipeRight: MacroAction?,
             swipe: MacroAction?,
-            longPress: MacroAction?
+            longPress: MacroAction?,
+            swipeLeftMode: MacroSwipeLeftMode = MacroSwipeLeftMode.Macro
         ): Set<Behavior> {
             return buildSet {
                 // MacroKey 的点击统一按主字符走字母键路径（FcitxKeyAction），这样才能
@@ -950,13 +974,17 @@ class MacroKey(
                 } else if (tap.hasExecutableStep()) {
                     add(Behavior.Press(tap))
                 }
+                val leftKeyDelete = swipeLeftMode == MacroSwipeLeftMode.KeyDelete
                 val executableUp = swipeUp?.takeIf { it.hasExecutableStep() }
                 val executableDown = swipeDown?.takeIf { it.hasExecutableStep() }
-                val executableLeft = swipeLeft?.takeIf { it.hasExecutableStep() }
+                // 键删占用左滑内置手势，左滑宏不再生效。
+                val executableLeft =
+                    swipeLeft?.takeIf { it.hasExecutableStep() }?.takeIf { !leftKeyDelete }
                 val executableRight = swipeRight?.takeIf { it.hasExecutableStep() }
                 val executableLegacy = swipe?.takeIf { it.hasExecutableStep() }
                 if (executableUp != null || executableDown != null ||
-                    executableLeft != null || executableRight != null || executableLegacy != null
+                    executableLeft != null || executableRight != null || executableLegacy != null ||
+                    leftKeyDelete
                 ) {
                     add(
                         Behavior.Swipe(
@@ -965,6 +993,7 @@ class MacroKey(
                             leftMacro = executableLeft,
                             rightMacro = executableRight,
                             legacyMacro = executableLegacy,
+                            leftKeyDelete = leftKeyDelete,
                             overrideDefaults = executableUp != null || executableDown != null ||
                                 executableLeft != null || executableRight != null
                         )

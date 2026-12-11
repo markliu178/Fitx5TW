@@ -1046,7 +1046,11 @@ object LayoutJsonUtils {
          val swipeDown: MacroAction? = null,
         val swipeLeft: MacroAction? = null,
         val swipeRight: MacroAction? = null,
-        /** 退格键左滑事件的内置行为：clear（清删）/ inner（内删）/ keydelete（键删）。 */
+        /**
+         * 左滑事件模式：
+         * - 退格键：clear（清删）/ inner（内删）/ keydelete（键删）
+         * - 宏键：macro（执行左滑宏）/ keydelete（键删）
+         */
         val swipeLeftMode: String? = null,
         /** 内删/键删时每滑动 1 步所需的手指滑动距离（dp）。 */
         val swipeLeftStepDp: Float? = null,
@@ -1269,6 +1273,13 @@ object LayoutJsonUtils {
                 json["tap"] = macroActionToJson(keyDef.tap)
                 putDirectionalSwipeFieldsForKey(json, keyDef)
                 keyDef.longPress?.let { json["longPress"] = macroActionToJson(it) }
+                // 左滑事件为键删时写出模式并清掉旧左滑宏；默认执行左滑宏时保持不写字段。
+                if (keyDef.swipeLeftMode == MacroSwipeLeftMode.KeyDelete) {
+                    json.remove("swipeLeft")
+                    json["swipeLeftMode"] = keyDef.swipeLeftMode.value
+                } else {
+                    json.remove("swipeLeftMode")
+                }
                 json["weight"] = appearance.percentWidth.takeIf { it != 0.1f }
             }
         }
@@ -1651,6 +1662,7 @@ object LayoutJsonUtils {
                     swipeLeft = key.swipeLeft,
                     swipeRight = key.swipeRight,
                     swipe = directionalLegacyMacro,
+                    swipeLeftMode = MacroSwipeLeftMode.fromValue(key.swipeLeftMode),
                     longPress = key.longPress,
                     percentWidth = key.weight ?: 0.1f,
                     textColor = key.textColor,

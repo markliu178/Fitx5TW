@@ -3030,34 +3030,102 @@ abstract class BaseKeyboard(
                     val customStep = swipeStepDp?.let {
                         dp(it.coerceIn(MIN_SWIPE_LEFT_STEP_DP, MAX_SWIPE_LEFT_STEP_DP))
                     }
-                    // 配了左/右滑动作时横向也要攒格，否则 totalX 永远是 0；否则保持
-                    // 「横向禁用」，避免与其它横向手势（如弹窗聚焦）打架。
+                    // 配了左/右滑动作（或键删）时横向也要攒格，否则 totalX 永远是 0；否则
+                    // 保持「横向禁用」，避免与其它横向手势（如弹窗聚焦）打架。
                     view.swipeThresholdX =
-                        if (it.leftMacro != null || it.rightMacro != null)
+                        if (it.leftMacro != null || it.rightMacro != null || it.leftKeyDelete)
                             customStep ?: inputSwipeThreshold
                         else disabledSwipeThreshold
                     view.swipeThresholdY = customStep ?: inputSwipeThreshold
+                    // 键删（宏键左滑事件）：锚点取按下时的编辑器光标，steps 只允许在
+                    // [-锚点, 0] 之间变化（向左扩张、右滑回缩）；与退格键的键删共用
+                    // 服务端的 setSelection 流程，抬手时删除选区。
+                    var keyDeleteActive = false
+                    var keyDeleteAnchor = 0
+                    var keyDeleteSteps = 0
+                    var keyDeleteAxis: SwipeAxis? = null
                     val oldOnGestureListener = view.onGestureListener ?: OnGestureListener.Empty
                     view.onGestureListener = OnGestureListener { currentView, event ->
                         when (event.type) {
-                            GestureType.Up -> {
-                                val horizontal = kotlin.math.abs(event.totalX) >
-                                    kotlin.math.abs(event.totalY)
-                                val horizontalAction = if (horizontal && event.totalX != 0) {
-                                    if (event.totalX < 0) it.leftMacro else it.rightMacro
-                                } else null
-                                if (horizontalAction != null) {
-                                    if (!event.consumed) {
-                                        onAction(horizontalAction)
-                                        true
+                            GestureType.Down -> {
+                                if (it.leftKeyDelete) {
+                                    keyDeleteActive = false
+                                    keyDeleteAnchor = 0
+                                    keyDeleteSteps = 0
+                                    keyDeleteAxis = null
+                                }
+                                false
+                            }
+                            GestureType.Move -> {
+                                if (it.leftKeyDelete) {
+                                    val countX = event.countX
+                                    val countY = event.countY
+                                    if (keyDeleteAxis == null && (countX != 0 || countY != 0)) {
+                                        keyDeleteAxis =
+                                            if (kotlin.math.abs(countX) >= kotlin.math.abs(countY)) {
+                                                SwipeAxis.X
+                                            } else {
+                                                SwipeAxis.Y
+                                            }
+                                    }
+                                    if (keyDeleteAxis == SwipeAxis.X && countX != 0) {
+                                        if (!keyDeleteActive && countX < 0) {
+                                            // 合成态没有可选的正文，键删不介入，避免破坏引擎
+                                            // 预编辑；此时交给原有宏逻辑处理。
+                                            if (getService()?.composingTextSnapshot() == null) {
+                                                val anchor = getService()?.keyDeleteAnchor()
+                                                if (anchor != null) {
+                                                    keyDeleteActive = true
+                                                    keyDeleteAnchor = anchor
+                                                }
+                                            }
+                                        }
+                                        if (keyDeleteActive) {
+                                            keyDeleteSteps = (keyDeleteSteps + countX)
+                                                .coerceIn(-keyDeleteAnchor, 0)
+                                            getService()?.setKeyDeleteSelection(
+                                                keyDeleteAnchor, keyDeleteSteps
+                                            )
+                                            if (hapticOnRepeat) {
+                                                InputFeedbacks.hapticFeedback(currentView)
+                                            }
+                                            true
+                                        } else false
                                     } else false
+                                } else false
+                            }
+                            GestureType.Up -> {
+                                if (keyDeleteActive) {
+                                    // 步数归零表示选区已回缩到起点，不删除任何内容。
+                                    if (keyDeleteSteps != 0) {
+                                        getService()?.deleteSelection()
+                                    }
+                                    // 抬手即结束本次按住序列（与 DeleteSelectionAction 一致）。
+                                    getService()?.backspaceBoundaryGuard?.onUserKeyAction()
+                                    keyDeleteActive = false
+                                    keyDeleteAnchor = 0
+                                    keyDeleteSteps = 0
+                                    keyDeleteAxis = null
+                                    true
                                 } else {
-                                    val action = selectSwipeAction(currentView, event.totalY, it)
-                                    if (!event.consumed && action != null) {
-                                        onAction(action)
-                                        true
+                                    val horizontal = kotlin.math.abs(event.totalX) >
+                                        kotlin.math.abs(event.totalY)
+                                    val horizontalAction = if (horizontal && event.totalX != 0) {
+                                        if (event.totalX < 0) it.leftMacro else it.rightMacro
+                                    } else null
+                                    if (horizontalAction != null) {
+                                        if (!event.consumed) {
+                                            onAction(horizontalAction)
+                                            true
+                                        } else false
                                     } else {
-                                        false
+                                        val action = selectSwipeAction(currentView, event.totalY, it)
+                                        if (!event.consumed && action != null) {
+                                            onAction(action)
+                                            true
+                                        } else {
+                                            false
+                                        }
                                     }
                                 }
                             }

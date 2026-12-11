@@ -797,6 +797,7 @@
     <string name="text_keyboard_layout_macro_swipe_up_event">上划事件</string>
     <string name="text_keyboard_layout_macro_swipe_down_event">下划事件</string>
     <string name="text_keyboard_layout_macro_swipe_left_event">左划事件</string>
+    <string name="text_keyboard_layout_macro_swipe_left_macro">宏</string>
     <string name="text_keyboard_layout_macro_swipe_right_event">右划事件</string>
     <string name="text_keyboard_layout_backspace_swipe_left_clear">清删</string>
     <string name="text_keyboard_layout_backspace_swipe_left_inner">滑删</string>

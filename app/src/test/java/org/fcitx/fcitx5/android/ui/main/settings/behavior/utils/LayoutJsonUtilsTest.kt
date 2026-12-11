@@ -20,6 +20,7 @@ import org.fcitx.fcitx5.android.input.keyboard.MIN_SWIPE_LEFT_STEP_DP
 import org.fcitx.fcitx5.android.input.keyboard.MacroAction
 import org.fcitx.fcitx5.android.input.keyboard.MacroKey
 import org.fcitx.fcitx5.android.input.keyboard.MacroStep
+import org.fcitx.fcitx5.android.input.keyboard.MacroSwipeLeftMode
 import org.fcitx.fcitx5.android.input.keyboard.ReturnKey
 import org.fcitx.fcitx5.android.input.keyboard.SpaceKey
 import org.junit.Assert.assertEquals
@@ -343,6 +344,48 @@ class LayoutJsonUtilsTest {
             "keydelete",
             LayoutJsonUtils.keyDefToJson(keyDelete)["swipeLeftMode"]
         )
+    }
+
+    /**
+     * 宏键左滑事件：键删模式必须能往返，并清掉旧左滑宏；默认「宏」不写字段。
+     */
+    @Test
+    fun macroSwipeLeftKeyDeleteRoundTrips() {
+        val parsed = LayoutJsonUtils.parseKeyJsonArray(
+            row(
+                """
+                [{
+                  "type": "MacroKey",
+                  "label": "Q",
+                  "tap": {"macro": [{"type": "tap", "keys": [{"fcitx": "q"}]}]},
+                  "swipeLeft": {"macro": [{"type": "tap", "keys": [{"fcitx": "a"}]}]},
+                  "swipeLeftMode": "keydelete"
+                }]
+                """.trimIndent()
+            )
+        )
+        val def = LayoutJsonUtils.createKeyDef(parsed[0]) as MacroKey
+        assertEquals(MacroSwipeLeftMode.KeyDelete, def.swipeLeftMode)
+        val json = LayoutJsonUtils.keyDefToJson(def)
+        assertEquals("keydelete", json["swipeLeftMode"])
+        assertNull("键删不保留左滑宏", json["swipeLeft"])
+
+        val macroDef = LayoutJsonUtils.createKeyDef(
+            LayoutJsonUtils.parseKeyJsonArray(
+                row(
+                    """
+                    [{
+                      "type": "MacroKey",
+                      "label": "Q",
+                      "tap": {"macro": [{"type": "tap", "keys": [{"fcitx": "q"}]}]},
+                      "swipeLeftMode": "macro"
+                    }]
+                    """.trimIndent()
+                )
+            )[0]
+        ) as MacroKey
+        assertEquals(MacroSwipeLeftMode.Macro, macroDef.swipeLeftMode)
+        assertNull(LayoutJsonUtils.keyDefToJson(macroDef)["swipeLeftMode"])
     }
 
     /**
