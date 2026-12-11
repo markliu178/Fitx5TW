@@ -800,6 +800,7 @@
     <string name="text_keyboard_layout_macro_swipe_right_event">右划事件</string>
     <string name="text_keyboard_layout_backspace_swipe_left_clear">清删</string>
     <string name="text_keyboard_layout_backspace_swipe_left_inner">滑删</string>
+    <string name="text_keyboard_layout_backspace_swipe_left_key_delete">键删</string>
     <string name="text_keyboard_layout_backspace_swipe_left_step_dp">删动步距</string>
     <string name="text_keyboard_layout_backspace_swipe_updown_step_dp">上下滑动步距（dp/格，越小越灵敏）</string>
     <string name="text_keyboard_layout_space_swipe_step_dp">左右滑动步距（dp/格，越小越灵敏）</string>

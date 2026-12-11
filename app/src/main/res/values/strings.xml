@@ -785,6 +785,7 @@
     <string name="text_keyboard_layout_macro_swipe_right_event">Swipe Event (Right)</string>
     <string name="text_keyboard_layout_backspace_swipe_left_clear">Clear Delete</string>
     <string name="text_keyboard_layout_backspace_swipe_left_inner">Swipe Delete</string>
+    <string name="text_keyboard_layout_backspace_swipe_left_key_delete">Select &amp; Delete</string>
     <string name="text_keyboard_layout_backspace_swipe_left_step_dp">Delete swipe step</string>
     <string name="text_keyboard_layout_backspace_swipe_updown_step_dp">Vertical swipe step (dp/step, smaller is more sensitive)</string>
     <string name="text_keyboard_layout_space_swipe_step_dp">Horizontal swipe step (dp/step, smaller is more sensitive)</string>

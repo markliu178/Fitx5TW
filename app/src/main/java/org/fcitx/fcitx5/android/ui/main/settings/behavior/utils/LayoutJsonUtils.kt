@@ -1046,9 +1046,9 @@ object LayoutJsonUtils {
          val swipeDown: MacroAction? = null,
         val swipeLeft: MacroAction? = null,
         val swipeRight: MacroAction? = null,
-        /** 退格键左滑事件的内置行为：clear（清删）/ inner（内删）。 */
+        /** 退格键左滑事件的内置行为：clear（清删）/ inner（内删）/ keydelete（键删）。 */
         val swipeLeftMode: String? = null,
-        /** 内删时编码光标每移动 1 个字母所需的手指滑动距离（dp）。 */
+        /** 内删/键删时每滑动 1 步所需的手指滑动距离（dp）。 */
         val swipeLeftStepDp: Float? = null,
         /** 空格键上下滑动每移动一行所需距离（dp）。 */
         val swipeUpDownStepDp: Float? = null,
@@ -1228,13 +1228,13 @@ object LayoutJsonUtils {
             is BackspaceKey -> {
                 json["weight"] = appearance.percentWidth
                 putDirectionalSwipeFieldsForKey(json, keyDef)
-                // swipeLeftMode 仅在滑删（Inner）时写出；清删保持默认（不写字段）。
-                if (keyDef.swipeLeftMode == BackspaceSwipeLeftMode.Inner) {
-                    json["swipeLeftMode"] = keyDef.swipeLeftMode.value
-                } else {
+                // swipeLeftMode 仅在非清删（Inner/KeyDelete）时写出；清删保持默认（不写字段）。
+                if (keyDef.swipeLeftMode == BackspaceSwipeLeftMode.Clear) {
                     json.remove("swipeLeftMode")
+                } else {
+                    json["swipeLeftMode"] = keyDef.swipeLeftMode.value
                 }
-                // 删动速度对清删与滑删都生效，两种模式下非默认值都写出。
+                // 删动速度对清删、滑删与键删都生效，三种模式下非默认值都写出。
                 if (keyDef.swipeLeftStepDp != DEFAULT_SWIPE_LEFT_STEP_DP) {
                     json["swipeLeftStepDp"] = keyDef.swipeLeftStepDp
                 } else {

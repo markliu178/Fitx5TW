@@ -332,6 +332,17 @@ class LayoutJsonUtilsTest {
             )[0]
         ) as BackspaceKey
         assertEquals(MIN_SWIPE_LEFT_STEP_DP, clamped.swipeLeftStepDp)
+
+        val keyDelete = LayoutJsonUtils.createKeyDef(
+            LayoutJsonUtils.parseKeyJsonArray(
+                row("""[{"type": "BackspaceKey", "swipeLeftMode": "keydelete"}]""")
+            )[0]
+        ) as BackspaceKey
+        assertEquals(BackspaceSwipeLeftMode.KeyDelete, keyDelete.swipeLeftMode)
+        assertEquals(
+            "keydelete",
+            LayoutJsonUtils.keyDefToJson(keyDelete)["swipeLeftMode"]
+        )
     }
 
     /**

@@ -1438,6 +1438,42 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         }
     }
 
+    /**
+     * 键删（退格键左滑事件）：读取当前编辑器光标作为选区锚点。
+     *
+     * 返回 null 表示光标位置不可用（例如尚未收到 onUpdateSelection），调用方退回清删。
+     * 合成态由调用方判定并改走内删，避免直接在预编辑区间上用编辑器选区删除。
+     */
+    internal fun keyDeleteAnchor(): Int? {
+        val latest = currentInputSelection
+        if (latest.start < 0 || latest.end < 0) return null
+        return latest.end
+    }
+
+    /**
+     * 键删：用 `setSelection` 把编辑器选区从 [anchor] 向左扩张 [steps] 步（[steps] ≤ 0），
+     * 右滑只回缩到锚点为止。滑动过程只建立选区，不删除文字；抬手后由
+     * [deleteSelection] 删除并按编辑器规则把光标落在选区开头。
+     */
+    internal fun setKeyDeleteSelection(anchor: Int, steps: Int) {
+        if (anchor < 0) return
+        val start = (anchor + steps).coerceAtLeast(0)
+        val end = anchor.coerceAtLeast(start)
+        val latest = currentInputSelection
+        if (latest.start == start && latest.end == end) return
+        // 回缩到起点时只折叠已有选区；本来就没有选区就什么都不做，避免把未知的
+        // 光标位置 (0,0) 当成"移到文首"。
+        if (start == end && latest.start == latest.end) return
+        val ic = currentInputConnection ?: return
+        if (jsAppInputConnection != null) {
+            ic.setSelection(start, end)
+            return
+        }
+        // 先预测再下发，避免 onUpdateSelection 把这次选区当成用户输入去重置引擎。
+        selection.predict(start, end)
+        ic.setSelection(start, end)
+    }
+
     fun deleteSelection() {
         if (jsAppInputConnection != null) {
             (jsAppInputConnection as? JsAppInputConnection)?.deleteSelection()

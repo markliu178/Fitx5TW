@@ -222,9 +222,10 @@ class KeyEditorForm(
      * 退格键左滑事件的内置行为：
      * - [BACKSPACE_SWIPE_LEFT_CLEAR] 清删（默认）
      * - [BACKSPACE_SWIPE_LEFT_INNER] 内删
+     * - [BACKSPACE_SWIPE_LEFT_KEY_DELETE] 键删
      */
     private var backspaceSwipeLeftMode: String = BACKSPACE_SWIPE_LEFT_CLEAR
-    /** 删动速度：退格键清删/滑删时每删一个字所需的横向滑动距离（dp），越小越快。 */
+    /** 删动速度：退格键清删/滑删/键删时每移动一步所需的横向滑动距离（dp），越小越快。 */
     private var backspaceSwipeLeftStepDp: Float = DEFAULT_SWIPE_LEFT_STEP_DP
     private var backspaceSwipeLeftStepDpEdit: EditText? = null
     /** 左右滑动步距：空格光标模式横向每移动一格所需的滑动距离（dp），越小越快。 */
@@ -1353,8 +1354,8 @@ class KeyEditorForm(
     }
 
     /**
-     * 退格键的左滑事件不再保存宏：左滑固定为内置手势，只保留清删/滑删模式；
-     * 右滑仍按普通宏编辑。删动速度（每字滑动 dp）对两种模式都生效。
+     * 退格键的左滑事件不再保存宏：左滑固定为内置手势，只保留清删/滑删/键删模式；
+     * 右滑仍按普通宏编辑。删动速度（每步滑动 dp）对三种模式都生效。
      */
     private fun addBackspaceHorizontalSwipeEditors(sourceKeyData: Map<String, Any?>) {
         addSwipeStepEditor(
@@ -1362,7 +1363,9 @@ class KeyEditorForm(
             R.string.text_keyboard_layout_backspace_swipe_updown_step_dp
         )
         backspaceSwipeLeftMode = (sourceKeyData["swipeLeftMode"] as? String)
-            ?.takeIf { it == BACKSPACE_SWIPE_LEFT_INNER }
+            ?.takeIf {
+                it == BACKSPACE_SWIPE_LEFT_INNER || it == BACKSPACE_SWIPE_LEFT_KEY_DELETE
+            }
             ?: BACKSPACE_SWIPE_LEFT_CLEAR
         backspaceSwipeLeftStepDp = (sourceKeyData["swipeLeftStepDp"] as? Number)?.toFloat()
             ?.coerceIn(MIN_SWIPE_LEFT_STEP_DP, MAX_SWIPE_LEFT_STEP_DP)
@@ -1372,15 +1375,17 @@ class KeyEditorForm(
         createMacroEditorButton(
             title = getString(R.string.text_keyboard_layout_macro_swipe_left_event),
             previewText = getString(
-                if (backspaceSwipeLeftMode == BACKSPACE_SWIPE_LEFT_INNER) {
-                    R.string.text_keyboard_layout_backspace_swipe_left_inner
-                } else {
-                    R.string.text_keyboard_layout_backspace_swipe_left_clear
+                when (backspaceSwipeLeftMode) {
+                    BACKSPACE_SWIPE_LEFT_INNER ->
+                        R.string.text_keyboard_layout_backspace_swipe_left_inner
+                    BACKSPACE_SWIPE_LEFT_KEY_DELETE ->
+                        R.string.text_keyboard_layout_backspace_swipe_left_key_delete
+                    else -> R.string.text_keyboard_layout_backspace_swipe_left_clear
                 }
             ),
             onClick = { showBackspaceSwipeLeftModePicker() }
         ).forEach { fieldsContainer.addView(it) }
-        // 删动速度对清删与滑删都生效，两种模式下都显示调节栏。
+        // 删动速度对清删、滑删与键删都生效，三种模式下都显示调节栏。
         val stepText = if (backspaceSwipeLeftStepDp % 1f == 0f) {
             backspaceSwipeLeftStepDp.toInt().toString()
         } else {
@@ -1415,10 +1420,15 @@ class KeyEditorForm(
     }
 
     private fun showBackspaceSwipeLeftModePicker() {
-        val values = arrayOf(BACKSPACE_SWIPE_LEFT_CLEAR, BACKSPACE_SWIPE_LEFT_INNER)
+        val values = arrayOf(
+            BACKSPACE_SWIPE_LEFT_CLEAR,
+            BACKSPACE_SWIPE_LEFT_INNER,
+            BACKSPACE_SWIPE_LEFT_KEY_DELETE
+        )
         val labels = arrayOf(
             getString(R.string.text_keyboard_layout_backspace_swipe_left_clear),
-            getString(R.string.text_keyboard_layout_backspace_swipe_left_inner)
+            getString(R.string.text_keyboard_layout_backspace_swipe_left_inner),
+            getString(R.string.text_keyboard_layout_backspace_swipe_left_key_delete)
         )
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.text_keyboard_layout_macro_swipe_left_event)
@@ -1449,13 +1459,13 @@ class KeyEditorForm(
             draft.remove("swipeRight")
         }
         if (selectedType == "BackspaceKey") {
-            // swipeLeftMode 仅滑删（Inner）写出，清删保持默认（不写字段）。
-            if (backspaceSwipeLeftMode == BACKSPACE_SWIPE_LEFT_INNER) {
-                draft["swipeLeftMode"] = BACKSPACE_SWIPE_LEFT_INNER
-            } else {
+            // swipeLeftMode 仅非清删（Inner/KeyDelete）写出，清删保持默认（不写字段）。
+            if (backspaceSwipeLeftMode == BACKSPACE_SWIPE_LEFT_CLEAR) {
                 draft.remove("swipeLeftMode")
+            } else {
+                draft["swipeLeftMode"] = backspaceSwipeLeftMode
             }
-            // 删动速度对清删与滑删都生效，两种模式下非默认值都写出。
+            // 删动速度对清删、滑删与键删都生效，三种模式下非默认值都写出。
             val stepDp = backspaceSwipeLeftStepDpEdit?.text?.toString()
                 ?.toFloatOrNull()
                 ?.coerceIn(MIN_SWIPE_LEFT_STEP_DP, MAX_SWIPE_LEFT_STEP_DP)
@@ -2737,6 +2747,9 @@ class KeyEditorForm(
 
         /** 退格键左滑事件：内删（合成态滑动移光标、抬手删区间）。 */
         private const val BACKSPACE_SWIPE_LEFT_INNER = "inner"
+
+        /** 退格键左滑事件：键删（左滑用 setSelection 扩选区，抬手删除）。 */
+        private const val BACKSPACE_SWIPE_LEFT_KEY_DELETE = "keydelete"
 
         /** 行设置写入的行级副标签偏移，编辑单个键时必须原样带回。 */
         private val ROW_SWIPE_OFFSET_FIELDS = listOf(

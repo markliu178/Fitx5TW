@@ -317,7 +317,7 @@ class LayoutSwitchKey(
  * 退格键「左滑事件」的内置行为。
  *
  * 左滑不再走宏：退格键自带的滑动删除（清删）与宏会互相覆盖，所以把左滑固定为内置手势，
- * 由这个模式决定合成态下的删除方式。
+ * 由这个模式决定滑动时的删除方式。
  */
 /** 内删时编码光标每移动 1 个字母所需滑动距离（dp）的默认值与可选范围。 */
 const val DEFAULT_SWIPE_LEFT_STEP_DP = 10f
@@ -340,7 +340,13 @@ enum class BackspaceSwipeLeftMode(val value: String) {
     Clear("clear"),
 
     /** 内删：非合成态与清删一致；合成态滑动只移动编码光标，抬手删除光标起止区间。 */
-    Inner("inner");
+    Inner("inner"),
+
+    /**
+     * 键删：滑动时用 [android.view.inputmethod.InputConnection.setSelection] 向左扩张
+     * 编辑器选区，右滑只回缩到起点；抬手删除选区，光标落在选区开头。
+     */
+    KeyDelete("keydelete");
 
     companion object {
         fun fromValue(value: String?): BackspaceSwipeLeftMode =
@@ -366,7 +372,7 @@ class BackspaceKey(
     val swipeDownLabel: String? = null,
     /** 左滑事件的内置行为，见 [BackspaceSwipeLeftMode]。 */
     val swipeLeftMode: BackspaceSwipeLeftMode = BackspaceSwipeLeftMode.Clear,
-    /** 内删时编码光标每移动 1 个字母所需的手指滑动距离（dp）；越小越灵敏。 */
+    /** 内删/键删时每滑动 1 步所需的手指距离（dp）；越小越灵敏。 */
     val swipeLeftStepDp: Float = DEFAULT_SWIPE_LEFT_STEP_DP
 ) : KeyDef(
     if (swipeLabel.isNullOrEmpty() && swipeUpLabel.isNullOrEmpty() && swipeDownLabel.isNullOrEmpty()) {

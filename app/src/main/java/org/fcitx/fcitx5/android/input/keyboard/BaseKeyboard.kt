@@ -2058,6 +2058,11 @@ abstract class BaseKeyboard(
                 var innerDeleteSteps = 0
                 var innerDeleteText: String? = null
                 var innerDeleteSession = 0L
+                // 键删（swipeLeftMode == KeyDelete）在非合成态下的手势状态：锚点是按下时
+                // 的编辑器光标，steps 只允许在 [-锚点, 0] 之间变化（向左扩张、右滑回缩）。
+                var keyDeleteActive = false
+                var keyDeleteAnchor = 0
+                var keyDeleteSteps = 0
                 onGestureListener = OnGestureListener { view, event ->
                     when (event.type) {
                         GestureType.Down -> {
@@ -2065,6 +2070,9 @@ abstract class BaseKeyboard(
                             innerDeleteText = null
                             innerDeleteSteps = 0
                             innerDeleteSession = 0L
+                            keyDeleteActive = false
+                            keyDeleteAnchor = 0
+                            keyDeleteSteps = 0
                             // 转发"退格键被按下"给退格边界保护：长按删空抬手后极短时间内
                             // 又开始的新按压是抬手抖动/回弹，不应删掉正文（见
                             // BackspaceBoundaryGuard.onBackspacePressStarted）。
@@ -2082,21 +2090,23 @@ abstract class BaseKeyboard(
                                 }
                             }
                             if (backspaceSwipeAxis == SwipeAxis.X && countX != 0) {
-                                // 左滑固定为内置手势（清删/内删），不再触发左滑宏；
+                                // 左滑固定为内置手势（清删/内删/键删），不再触发左滑宏；
                                 // 右滑仍可配置宏，横向划过配置了宏的方向时不移动光标：
                                 // 抬手时要按总位移触发该动作，边移光标边触发会让两种结果叠加。
-                                // 内删已经开始时，右滑用于回退光标，不能再触发右滑宏。
+                                // 内删/键删已经开始时，右滑用于回缩，不能再触发右滑宏。
                                 val hasHorizontalAction =
-                                    !innerDeleteActive && countX > 0 && def.swipeRight != null
+                                    !innerDeleteActive && !keyDeleteActive &&
+                                        countX > 0 && def.swipeRight != null
                                 if (hasHorizontalAction) {
                                     false
                                 } else if (
-                                    def.swipeLeftMode == BackspaceSwipeLeftMode.Inner &&
-                                    (innerDeleteActive || countX < 0)
+                                    def.swipeLeftMode != BackspaceSwipeLeftMode.Clear &&
+                                    (innerDeleteActive || keyDeleteActive || countX < 0)
                                 ) {
-                                    if (!innerDeleteActive) {
-                                        // 首次左滑时记录合成文本与光标起点；没有正在输入的
-                                        // 拼音就退回清删（删选区/正文）的行为。
+                                    if (!innerDeleteActive && !keyDeleteActive) {
+                                        // 首次左滑时记录起点：合成态沿用内删（编辑器里只有
+                                        // 预编辑文本，按编码光标删除）；非合成态走键删，
+                                        // 锚点取编辑器当前光标。
                                         val snapshot = getService()?.composingTextSnapshot()
                                         if (snapshot != null) {
                                             innerDeleteActive = true
@@ -2104,6 +2114,14 @@ abstract class BaseKeyboard(
                                             innerDeleteLength = snapshot.length
                                             innerDeleteText = snapshot.text
                                             innerDeleteSession = snapshot.session
+                                        } else if (
+                                            def.swipeLeftMode == BackspaceSwipeLeftMode.KeyDelete
+                                        ) {
+                                            val anchor = getService()?.keyDeleteAnchor()
+                                            if (anchor != null) {
+                                                keyDeleteActive = true
+                                                keyDeleteAnchor = anchor
+                                            }
                                         }
                                     }
                                     if (innerDeleteActive) {
@@ -2115,6 +2133,16 @@ abstract class BaseKeyboard(
                                         // 滑动过程只移动光标，不删除字符。
                                         getService()?.moveComposingCursorTo(
                                             target, innerDeleteText.orEmpty(), innerDeleteSession
+                                        )
+                                        if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view)
+                                        true
+                                    } else if (keyDeleteActive) {
+                                        // 键删：用 setSelection 向左扩张编辑器选区，右滑只
+                                        // 回缩到起点。滑动过程只建立选区，不删除文字。
+                                        keyDeleteSteps =
+                                            (keyDeleteSteps + countX).coerceIn(-keyDeleteAnchor, 0)
+                                        getService()?.setKeyDeleteSelection(
+                                            keyDeleteAnchor, keyDeleteSteps
                                         )
                                         if (hapticOnRepeat) InputFeedbacks.hapticFeedback(view)
                                         true
@@ -2144,6 +2172,20 @@ abstract class BaseKeyboard(
                             backspaceSwipeAxis = null
                             val horizontal = kotlin.math.abs(event.totalX) >
                                 kotlin.math.abs(event.totalY)
+                            if (keyDeleteActive) {
+                                // 键删：滑动期间只建立编辑器选区，抬手删除选区；
+                                // 删除后光标落在选区开头（见 InputConnection.commitText）。
+                                // 步数归零表示选区已回缩到起点，不删除任何内容。
+                                if (keyDeleteSteps != 0) {
+                                    getService()?.deleteSelection()
+                                }
+                                // 抬手即结束本次退格按住序列（与 DeleteSelectionAction 一致）。
+                                getService()?.backspaceBoundaryGuard?.onUserKeyAction()
+                                keyDeleteActive = false
+                                keyDeleteAnchor = 0
+                                keyDeleteSteps = 0
+                                return@OnGestureListener true
+                            }
                             if (innerDeleteActive) {
                                 // 内删：滑动期间只移动光标，抬手时删除光标起点左侧的编码
                                 // 字符。右滑只能回缩选区，回到起点即边界，继续右滑忽略，
@@ -2180,6 +2222,25 @@ abstract class BaseKeyboard(
                                         snapshot.text,
                                         snapshot.session
                                     )
+                                    getService()?.backspaceBoundaryGuard?.onUserKeyAction()
+                                    return@OnGestureListener true
+                                }
+                            }
+                            if (
+                                def.swipeLeftMode == BackspaceSwipeLeftMode.KeyDelete &&
+                                horizontal && event.totalX < 0 &&
+                                getService()?.composingTextSnapshot() == null
+                            ) {
+                                // 滑动过快、没有产生 Move 快照时，以抬手时的编辑器光标为
+                                // 锚点按总位移建立选区并删除；不回退到清删，避免把整段
+                                // 编码清掉。
+                                val anchor = getService()?.keyDeleteAnchor()
+                                if (anchor != null) {
+                                    val steps = event.totalX.coerceIn(-anchor, 0)
+                                    if (steps != 0) {
+                                        getService()?.setKeyDeleteSelection(anchor, steps)
+                                        getService()?.deleteSelection()
+                                    }
                                     getService()?.backspaceBoundaryGuard?.onUserKeyAction()
                                     return@OnGestureListener true
                                 }
