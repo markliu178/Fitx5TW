@@ -66,6 +66,9 @@ captures/
 # Keystore files — never commit signing keys
 *.jks
 *.keystore
+*.ks
+*.p12
+*.pfx
 
 # External native build folder generated in Android Studio 2.2 and later
 .externalNativeBuild
@@ -111,3 +114,6 @@ __pycache__/
 
 # Uploaded working files (screenshots, keystores, etc.) — never commit
 .uploads/
+
+# Local assistant/workspace metadata — never commit
+.workbuddy/
