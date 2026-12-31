@@ -2207,7 +2207,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             }
             forceShowSelf()
         }
-        return forwardKeyEvent(event) || super.onKeyDown(keyCode, event)
+        if (forwardKeyEvent(event)) return true
+        return markPassedThroughBackAsTracking(event, super.onKeyDown(keyCode, event))
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
@@ -2995,5 +2996,18 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
         /** 判断光标前后是否还有换行时的探测长度（UTF-16 单位）。 */
         private const val VERTICAL_LINE_PROBE_CHARS = 512
+
+        /**
+         * A Back DOWN that the IME declines must still enter tracking. Samsung's
+         * InputMethodService logs a warning on the matching Back UP when it is untracked
+         * (and its predictive-Back compat callback synthesizes the UP from the DOWN's
+         * tracking flag). Only mark pass-through Back downs; consumed keys stay untouched.
+         */
+        internal fun markPassedThroughBackAsTracking(event: KeyEvent, handled: Boolean): Boolean {
+            if (!handled && event.keyCode == KeyEvent.KEYCODE_BACK) {
+                event.startTracking()
+            }
+            return handled
+        }
     }
 }

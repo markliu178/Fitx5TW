@@ -44,6 +44,9 @@
             <action android:name="org.rime.plugin.MANIFEST" />
             <category android:name="android.intent.category.DEFAULT" />
         </intent>
+        <!-- Samsung OneUI 智能拖放（Smart Collection）在长按时会通过本进程探测该 Provider；
+             声明可见性避免 ActivityThread 打印 Failed to find provider info。 -->
+        <package android:name="com.samsung.android.onetouch" />
     </queries>
 
     <permission
