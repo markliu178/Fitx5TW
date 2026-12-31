@@ -5,7 +5,6 @@
 package org.fcitx.fcitx5.android.ui.main.settings.theme
 
 import android.content.Context
-import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.ViewOutlineProvider
 import androidx.constraintlayout.widget.ConstraintLayout

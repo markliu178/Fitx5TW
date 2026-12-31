@@ -266,14 +266,14 @@ internal class DirectRimeEngineOperations(
     fun restart() {
         prepareMaintenanceRestart()
         if (owner.started) stopForRestart()
-        if (activeSelection.kind != RimeEngineKind.BUILTIN) {
-            armExternalOperationWatchdog(EXTERNAL_START_TIMEOUT_MS)
-        }
         val userDir = config.user
         if (userDir == null) {
             // Every profile was deleted: stay idle until one is created or imported.
             owner.started = false
             return
+        }
+        if (activeSelection.kind != RimeEngineKind.BUILTIN) {
+            armExternalOperationWatchdog(EXTERNAL_START_TIMEOUT_MS)
         }
         Native.start(shared().absolutePath, userDir.absolutePath, versionName, fullCheck = true,
             minLogLevel = DirectRimeEngineLog.minLevel())

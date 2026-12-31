@@ -5,7 +5,6 @@
 package org.fcitx.fcitx5.android.input.bar.ui
 
 import android.content.Context
-import android.graphics.drawable.Drawable
 import android.transition.Slide
 import android.transition.TransitionManager
 import android.transition.TransitionSet
@@ -50,7 +49,6 @@ import splitties.views.dsl.core.frameLayout
 import splitties.views.dsl.core.matchParent
 import splitties.views.dsl.core.textView
 import splitties.views.dsl.core.wrapContent
-import splitties.views.imageResource
 import timber.log.Timber
 import kotlin.math.roundToInt
 import kotlin.math.sqrt

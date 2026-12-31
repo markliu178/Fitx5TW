@@ -18,9 +18,6 @@ import android.widget.Toast
 import org.fcitx.fcitx5.android.ui.common.SettingsUiActivity
 import androidx.appcompat.widget.AppCompatEditText
 import com.google.android.material.appbar.MaterialToolbar as Toolbar
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
 import org.fcitx.fcitx5.android.R
 import splitties.dimensions.dp
 import org.fcitx.fcitx5.android.utils.settingsColor

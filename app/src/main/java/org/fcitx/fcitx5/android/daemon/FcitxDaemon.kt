@@ -9,7 +9,7 @@ import android.app.NotificationManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.FcitxApplication
 import org.fcitx.fcitx5.android.core.InputEngine
@@ -191,8 +191,12 @@ object FcitxDaemon {
         engine.requestStop()
         engine.start()
         FcitxApplication.getInstance().coroutineScope.launch {
-            // cancel notification on ready
-            engine.lifecycle.whenReady {
+            // cancel notification once restart reaches READY or gives up
+            try {
+                engine.lifecycle.stateFlow.first {
+                    it == FcitxLifecycle.State.READY || it == FcitxLifecycle.State.STOPPED
+                }
+            } finally {
                 appContext.notificationManager.cancel(id)
             }
         }
@@ -288,7 +292,7 @@ object FcitxDaemon {
     /**
      * Reuse a connection for remote service
      */
-    fun getFirstConnectionOrNull() = clients.firstNotNullOfOrNull { it.value }
+    fun getFirstConnectionOrNull(): FcitxConnection? = lock.withLock { clients.values.firstOrNull() }
 
 
     private const val CHANNEL_ID = "fcitx-daemon"

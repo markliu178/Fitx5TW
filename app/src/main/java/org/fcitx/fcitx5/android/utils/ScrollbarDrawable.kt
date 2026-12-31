@@ -7,14 +7,12 @@ package org.fcitx.fcitx5.android.utils
 
 import android.annotation.SuppressLint
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.ShapeDrawable
 import android.graphics.drawable.shapes.RectShape
 import android.os.Build
 import android.view.View
 import androidx.annotation.ColorInt
 import timber.log.Timber
-import java.lang.reflect.Field
 
 // android.view.View.ScrollabilityCache
 private val scrollCacheField by lazy {

@@ -19,7 +19,6 @@ import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
-import org.fcitx.fcitx5.android.core.data.DataManager
 import org.fcitx.fcitx5.android.core.engine.RimeEngineProbeService
 import org.fcitx.fcitx5.android.daemon.FcitxDaemon
 import org.fcitx.fcitx5.android.data.BundledPresets

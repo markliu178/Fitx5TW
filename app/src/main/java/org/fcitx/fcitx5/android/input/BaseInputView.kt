@@ -31,7 +31,6 @@ import org.fcitx.fcitx5.android.input.candidates.CandidateCharacterPopup
 import org.fcitx.fcitx5.android.input.candidates.candidateCharacters
 import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView
 import org.fcitx.fcitx5.android.input.popup.ThemedPopupMenu
-import org.fcitx.fcitx5.android.utils.item
 import org.fcitx.fcitx5.android.utils.navbarFrameHeight
 import splitties.views.dsl.core.withTheme
 import org.fcitx.fcitx5.android.R

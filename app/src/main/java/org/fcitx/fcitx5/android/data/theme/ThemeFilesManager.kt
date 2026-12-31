@@ -680,7 +680,7 @@ object ThemeFilesManager {
                 )
                 val importedThemeName = importedName ?: ThemeManager.nonActiveImportName(decoded.name)
                 ThemeStoragePaths.requireName(importedThemeName)
-                val oldTheme = ThemeManager.getTheme(importedThemeName) as? Theme.Custom
+                val oldTheme = ThemeManager.getTheme(importedThemeName)
                 val newCreated = oldTheme == null
                 val theme = decoded.copy(name = importedThemeName)
                 val newTheme = if (decoded.backgroundImage != null) {

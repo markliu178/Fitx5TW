@@ -68,8 +68,8 @@ open class PreeditUi(
         private val path = Path()
 
         override fun draw(canvas: Canvas, paint: Paint) {
-            val w = width.toFloat().coerceAtLeast(1f)
-            val h = height.toFloat().coerceAtLeast(1f)
+            val w = width.coerceAtLeast(1f)
+            val h = height.coerceAtLeast(1f)
             path.reset()
             path.moveTo(0f, 0f)
             path.lineTo(0f, h)

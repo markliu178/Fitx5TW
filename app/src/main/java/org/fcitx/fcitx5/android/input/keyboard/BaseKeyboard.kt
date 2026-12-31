@@ -12,13 +12,11 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.util.Log
 import android.util.TypedValue
-import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.InsetDrawable
-import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 import android.util.SparseIntArray
 import android.view.Gravity
@@ -43,8 +41,10 @@ import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.job
 import org.fcitx.fcitx5.android.R
@@ -69,8 +69,6 @@ import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView.OnGestureListen
 import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView.SwipeAxis
 import org.fcitx.fcitx5.android.input.popup.PopupAction
 import org.fcitx.fcitx5.android.input.popup.PopupActionListener
-import org.fcitx.fcitx5.android.utils.DeviceInfoCollector
-import org.fcitx.fcitx5.android.utils.pressHighlightDrawable
 
 // Import Macro types
 import org.fcitx.fcitx5.android.input.keyboard.MacroAction
@@ -2030,7 +2028,6 @@ abstract class BaseKeyboard(
                                 }
                             }
                         }
-                        else -> false
                     }
                 }
             } else if (def is BackspaceKey) {
@@ -3186,7 +3183,6 @@ abstract class BaseKeyboard(
                                     }
                                 }
                             }
-                            else -> false
                         } || oldOnGestureListener.onGesture(currentView, event)
                     }
                 }
@@ -3674,7 +3670,20 @@ abstract class BaseKeyboard(
                         }
                         is MacroStep.Text -> {
                             Timber.v("executeMacro: Text length=%d", step.text.length)
-                            commitText(step.text)
+                            val committed = CompletableDeferred<Unit>()
+                            val targetListener = keyActionListener
+                            if (targetListener == null) {
+                                committed.complete(Unit)
+                            } else {
+                                targetListener.onKeyAction(
+                                    KeyAction.CommitAction(step.text, committed),
+                                    KeyActionListener.Source.Keyboard
+                                )
+                                if (withTimeoutOrNull(500) { committed.await() } == null) {
+                                    Timber.w("executeMacro: Text commit wait timed out")
+                                }
+                            }
+                            execution.checkCurrent()
                         }
                         is MacroStep.KeyDelete -> {
                             // 键删只在左滑手势里生效（见 Behavior.Swipe.leftKeyDelete），

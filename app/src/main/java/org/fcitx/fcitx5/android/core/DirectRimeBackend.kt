@@ -191,7 +191,13 @@ class DirectRimeBackend(context: Context) : InputEngine {
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             while (true) for (event in events.receive()) {
                 InputDiagnostics.emitting(event)
-                flow.emit(event)
+                try {
+                    flow.emit(event)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    Timber.e(t, "Failed to emit engine event: ${event.data::class.java.simpleName}")
+                }
             }
         }
     }
@@ -392,7 +398,7 @@ class DirectRimeBackend(context: Context) : InputEngine {
         val modeChanged = !newSession && previous?.ready == true && value.ready &&
             (previous.schema != value.schema || previous.ascii != value.ascii)
         if (modeChanged && !directInput) {
-            statusHints.show(value.generation, if (previous!!.schema != value.schema) value.schemaName.ifEmpty { value.schema } else
+            statusHints.show(value.generation, if (previous.schema != value.schema) value.schemaName.ifEmpty { value.schema } else
                 context.getString(if (value.ascii) R.string.direct_rime_ascii_mode else R.string.direct_rime_chinese_mode))
         } else if (newSession || !value.ready || value.preedit.isNotEmpty() || value.commit.isNotEmpty()) {
             statusHints.clear()
@@ -739,7 +745,10 @@ class DirectRimeBackend(context: Context) : InputEngine {
             "engine-variant-switch" -> switchEngineVariant()
             "wanxiang-settings-repair" -> withContext(NonCancellable) { maintain {
                 org.fcitx.fcitx5.android.daemon.FcitxDaemon.requireUserDataAvailable()
-                this@DirectRimeBackend.config.requireUpdateTarget(config.findByName("Profile")!!.value, config.findByName("Path")!!.value)
+                this@DirectRimeBackend.config.requireUpdateTarget(
+                    config.findByName("Profile")?.value ?: error("缺少必要字段 Profile"),
+                    config.findByName("Path")?.value ?: error("缺少必要字段 Path"),
+                )
                 restartNative()
             } }
             "wanxiang-settings-save" -> withContext(NonCancellable) { maintain {

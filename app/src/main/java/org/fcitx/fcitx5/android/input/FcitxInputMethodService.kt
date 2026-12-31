@@ -27,8 +27,6 @@ import android.util.Size
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import android.view.InputDevice
-import android.graphics.Rect
-import android.graphics.Region
 import android.inputmethodservice.InputMethodService.Insets
 import android.view.View
 import android.view.ViewGroup
@@ -103,7 +101,6 @@ import org.fcitx.fcitx5.android.input.cursor.CursorTracker
 import org.fcitx.fcitx5.android.input.keyboard.SpaceLongPressBehavior
 import org.fcitx.fcitx5.android.input.keyboard.TextKeyboard
 import org.fcitx.fcitx5.android.input.voice.VoiceInputProviderManager
-import org.fcitx.fcitx5.android.utils.InputMethodUtil
 import org.fcitx.fcitx5.android.utils.ClipboardSharedContent
 import org.fcitx.fcitx5.android.utils.ClipboardUriStore
 import org.fcitx.fcitx5.android.utils.alpha
@@ -118,7 +115,6 @@ import org.fcitx.fcitx5.android.utils.userManager
 import org.fcitx.fcitx5.android.utils.withBatchEdit
 import splitties.bitflags.hasFlag
 import splitties.dimensions.dp
-import splitties.resources.styledColor
 import timber.log.Timber
 import kotlin.math.abs
 import kotlin.math.max

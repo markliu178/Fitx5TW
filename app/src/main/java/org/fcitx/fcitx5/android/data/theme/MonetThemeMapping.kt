@@ -4,8 +4,6 @@
  */
 package org.fcitx.fcitx5.android.data.theme
 
-import android.os.Parcelable
-import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
 
 /**

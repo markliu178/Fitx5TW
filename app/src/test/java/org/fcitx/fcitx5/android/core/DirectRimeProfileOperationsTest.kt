@@ -271,7 +271,7 @@ class DirectRimeProfileOperationsTest {
         val calls = mutableListOf<String>()
         val operation = operations(restart = {
             assertLeaseHeld()
-            calls += config.current
+            calls += config.current.orEmpty()
             throw failure
         })
 
@@ -320,7 +320,7 @@ class DirectRimeProfileOperationsTest {
         val calls = mutableListOf<String>()
         val operation = operations(restart = {
             assertLeaseHeld()
-            calls += config.current
+            calls += config.current.orEmpty()
             assertTrue(transaction.name in profiles())
             assertEquals("personal entries", File(config.user, "custom.dict.yaml").readText())
         })
@@ -409,7 +409,7 @@ class DirectRimeProfileOperationsTest {
         val calls = mutableListOf<String>()
         val operation = operations(restart = {
             assertLeaseHeld()
-            calls += config.current
+            calls += config.current.orEmpty()
             if (calls.size == 1) throw failure
         })
 
@@ -432,7 +432,7 @@ class DirectRimeProfileOperationsTest {
         config.error = "previous error"
         val operation = operations(restart = {
             assertLeaseHeld()
-            calls += config.current
+            calls += config.current.orEmpty()
             throw if (calls.size == 1) firstFailure else recoveryFailure
         })
 
@@ -453,7 +453,7 @@ class DirectRimeProfileOperationsTest {
         val calls = mutableListOf<String>()
         config.error = "previous error"
         val operation = operations(restart = {
-            calls += config.current
+            calls += config.current.orEmpty()
             blockSave()
             throw firstFailure
         })

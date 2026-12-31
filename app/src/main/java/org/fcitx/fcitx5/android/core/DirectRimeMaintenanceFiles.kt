@@ -21,7 +21,7 @@ internal object DirectRimeMaintenanceFiles {
         directConfig: DirectRimeConfig,
         raw: RawConfig,
     ): PreparedRimeInstall {
-        val id = UUID.fromString(raw.findByName("RequestId")!!.value)
+        val id = UUID.fromString(raw.findByName("RequestId")?.value ?: error("缺少必要字段 RequestId"))
         val job = WanxiangPayload.child(context.noBackupFilesDir.canonicalFile, "wanxiang-settings/$id")
         val planFile = WanxiangPayload.child(job, "plan.json")
         require(planFile.isFile && planFile.length() <= 256 * 1024)
@@ -47,7 +47,7 @@ internal object DirectRimeMaintenanceFiles {
         directConfig: DirectRimeConfig,
         raw: RawConfig,
     ): PreparedRimeInstall? {
-        val id = UUID.fromString(raw.findByName("RequestId")!!.value)
+        val id = UUID.fromString(raw.findByName("RequestId")?.value ?: error("缺少必要字段 RequestId"))
         val request = RimeSchemeUpdates.request(context, id)
         directConfig.requireUpdateTarget(request.target.profile, request.target.path)
         val userDir = directConfig.user
@@ -65,19 +65,23 @@ internal object DirectRimeMaintenanceFiles {
         raw: RawConfig,
     ): PreparedRimeInstall? {
         directConfig.requireUpdateTarget(
-            raw.findByName("Profile")!!.value,
-            raw.findByName("Path")!!.value,
+            raw.findByName("Profile")?.value ?: error("缺少必要字段 Profile"),
+            raw.findByName("Path")?.value ?: error("缺少必要字段 Path"),
         )
         val userDir = directConfig.user
             ?: error("prepareWanxiangUpdate 要求存在当前 Rime 方案目录")
-        val id = UUID.fromString(raw.findByName("RequestId")!!.value)
+        val id = UUID.fromString(raw.findByName("RequestId")?.value ?: error("缺少必要字段 RequestId"))
         val payload = WanxiangPayload.child(
             context.noBackupFilesDir.canonicalFile,
             "wanxiang-updates/$id/payload",
         )
         val selection = WanxiangUpdates.jobSelection(context, id)
         WanxiangProtection(selection.protection).filter(payload, userDir)
-        WanxiangExtraDictionaries.verifyAuxiliary(payload.parentFile!!, payload, userDir)
+        WanxiangExtraDictionaries.verifyAuxiliary(
+            payload.parentFile ?: error("更新资源目录无效"),
+            payload,
+            userDir,
+        )
         if (payload.walkTopDown().none { it.isFile }) return null
         return PreparedRimeInstall(userDir, payload, RimeInstallPolicy.WANXIANG_UPDATE)
     }

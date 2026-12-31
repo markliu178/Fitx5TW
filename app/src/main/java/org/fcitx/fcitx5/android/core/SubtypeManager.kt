@@ -7,7 +7,6 @@ package org.fcitx.fcitx5.android.core
 
 import android.os.Build
 import android.view.inputmethod.InputMethodSubtype
-import android.view.inputmethod.InputMethodSubtype.InputMethodSubtypeBuilder
 import androidx.annotation.RequiresApi
 import org.fcitx.fcitx5.android.utils.InputMethodUtil
 import org.fcitx.fcitx5.android.utils.appContext

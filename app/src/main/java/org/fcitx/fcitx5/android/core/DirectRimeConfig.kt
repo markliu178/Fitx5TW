@@ -9,7 +9,6 @@ import org.fcitx.fcitx5.android.data.WanxiangUpdateTransaction
 import org.fcitx.fcitx5.android.utils.FileUtil
 import org.fcitx.fcitx5.android.utils.Ini
 import java.io.File
-import java.io.IOException
 import java.util.UUID
 
 /** Uses the existing backup/provider paths, including external directory registrations. */

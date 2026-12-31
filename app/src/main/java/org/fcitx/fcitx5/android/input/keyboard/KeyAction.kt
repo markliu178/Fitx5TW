@@ -10,6 +10,7 @@ import org.fcitx.fcitx5.android.core.KeySym
 import org.fcitx.fcitx5.android.core.ScancodeMapping
 import org.fcitx.fcitx5.android.core.CandidateTabActionTarget
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 
@@ -90,7 +91,10 @@ sealed class KeyAction {
 
     data class SymAction(val sym: KeySym, val states: KeyStates = KeyStates.Virtual) : KeyAction()
 
-    data class CommitAction(val text: String) : KeyAction()
+    data class CommitAction(
+        val text: String,
+        val completion: CompletableDeferred<Unit>? = null,
+    ) : KeyAction()
 
     data class CapsAction(val lock: Boolean) : KeyAction()
 

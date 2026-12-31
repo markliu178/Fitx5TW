@@ -32,7 +32,6 @@ import org.fcitx.fcitx5.android.data.theme.ThemePrefs
 import org.fcitx.fcitx5.android.input.popup.PopupAction
 import splitties.views.imageResource
 import kotlinx.serialization.json.*
-import kotlinx.serialization.Serializable
 import org.fcitx.fcitx5.android.ui.main.settings.behavior.utils.LayoutJsonUtils
 
 internal fun interface NumericLayoutFallbackListener {
@@ -1804,9 +1803,7 @@ class TextKeyboard private constructor(
                             )
                         }
                     }
-                    (transformed as? KeyAction.FcitxKeyAction)?.let {
-                        transformed = it.copy(states = withLockedModifiers(it.states))
-                    }
+                    transformed = transformed.copy(states = withLockedModifiers(transformed.states))
                 }
                 KeyActionListener.Source.Popup -> {
                     if (capsState == CapsState.Once) {

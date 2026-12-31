@@ -833,9 +833,6 @@ class ShareReceiveManager(
     private suspend fun importDecodedTheme(decoded: ThemeQrTransferCodec.DecodedTheme) {
         val theme = decoded.theme
         val existing = ThemeManager.getTheme(theme.name)
-        if (existing != null && existing !is Theme.Custom) {
-            error(activity.getString(R.string.exception_theme_name_clash))
-        }
         val importedName = ThemeManager.nonActiveImportName(theme.name)
         if (existing is Theme.Custom && importedName == theme.name) {
             val confirmed = confirmOverwrite(activity.getString(R.string.theme_import_overwrite_message, theme.name))
@@ -848,9 +845,6 @@ class ShareReceiveManager(
 
     private suspend fun importThemeZip(detection: DetectionResult.ThemeZip) {
         val existing = ThemeManager.getTheme(detection.decodedTheme.name)
-        if (existing != null && existing !is Theme.Custom) {
-            error(activity.getString(R.string.exception_theme_name_clash))
-        }
         val importedName = ThemeManager.nonActiveImportName(detection.decodedTheme.name)
         if (existing is Theme.Custom && importedName == detection.decodedTheme.name) {
             val confirmed = confirmOverwrite(activity.getString(R.string.theme_import_overwrite_message, existing.name))

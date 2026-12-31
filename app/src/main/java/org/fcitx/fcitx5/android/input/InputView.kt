@@ -88,10 +88,8 @@ import org.fcitx.fcitx5.android.input.popup.PopupComponent
 import org.fcitx.fcitx5.android.input.font.FontProviders
 import org.fcitx.fcitx5.android.input.preedit.PreeditComponent
 import org.fcitx.fcitx5.android.input.status.StatusAreaWindow
-import android.text.TextUtils
 import android.view.MotionEvent
 import androidx.core.widget.NestedScrollView
-import androidx.lifecycle.lifecycleScope
 import android.util.TypedValue
 import androidx.constraintlayout.widget.ConstraintLayout
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager

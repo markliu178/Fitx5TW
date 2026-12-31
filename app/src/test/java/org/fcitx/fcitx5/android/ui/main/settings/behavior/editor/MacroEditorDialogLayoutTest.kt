@@ -126,7 +126,7 @@ class MacroEditorDialogLayoutTest {
     @Test fun changingAnInitiallyNonEditableStepToTextKeepsTheImeAvailable() =
         page(initialSteps = listOf(MacroStep.Tap(listOf(KeyRef.Fcitx("Return"))))) { fragment, root, _ ->
             val selector = root.descendants.filterIsInstance<org.fcitx.fcitx5.android.ui.common.MaterialSpinner>().single()
-            selector.setSelection(7)
+            selector.setSelection(6)
             shadowOf(Looper.getMainLooper()).idle()
             val editor = root.descendants.filterIsInstance<EditText>().single()
             assertTrue(editor.isShown)

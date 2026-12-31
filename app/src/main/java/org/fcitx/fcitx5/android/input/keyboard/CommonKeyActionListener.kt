@@ -7,13 +7,14 @@ package org.fcitx.fcitx5.android.input.keyboard
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.Lifecycle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.core.CapabilityFlag
 import org.fcitx.fcitx5.android.core.CapabilityFlags
 import org.fcitx.fcitx5.android.core.FcitxAPI
 import org.fcitx.fcitx5.android.core.FcitxKeyMapping
-import org.fcitx.fcitx5.android.daemon.launchOnReady
 import org.fcitx.fcitx5.android.daemon.FcitxDaemon
 import org.fcitx.fcitx5.android.daemon.FcitxDisconnectedException
 import org.fcitx.fcitx5.android.input.InputMenuRequestTracker
@@ -248,8 +249,12 @@ class CommonKeyActionListener :
                     sendKey(action.sym, action.states)
                 }
                 is CommitAction -> service.postFcitxJob {
-                    commitAndReset()
-                    service.lifecycleScope.launch { service.commitText(action.text) }
+                    try {
+                        commitAndReset()
+                        withContext(Dispatchers.Main.immediate) { service.commitText(action.text) }
+                    } finally {
+                        action.completion?.complete(Unit)
+                    }
                 }
                 is LangSwitchAction -> {
                     // Rime edition: the language key no longer rotates input methods. It sends

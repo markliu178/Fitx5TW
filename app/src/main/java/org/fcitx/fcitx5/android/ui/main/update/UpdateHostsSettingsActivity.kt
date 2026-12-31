@@ -12,14 +12,10 @@ import android.widget.Toast
 import org.fcitx.fcitx5.android.ui.common.SettingsUiActivity
 import com.google.android.material.materialswitch.MaterialSwitch as SwitchCompat
 import com.google.android.material.appbar.MaterialToolbar as Toolbar
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.utils.formatDateTime
-import splitties.dimensions.dp
 import org.fcitx.fcitx5.android.utils.settingsColor
 import splitties.views.backgroundColor
 import timber.log.Timber

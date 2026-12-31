@@ -30,9 +30,6 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.annotation.StringRes
 import org.fcitx.fcitx5.android.ui.common.SettingsUiActivity
 import com.google.android.material.appbar.MaterialToolbar as Toolbar
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updateLayoutParams
 import kotlinx.parcelize.Parcelize
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.utils.parcelable
@@ -306,7 +303,7 @@ class ThemeColorEditorActivity : SettingsUiActivity() {
             if (argbField.text?.toString() != text) {
                 internalTextUpdate = true
                 argbField.setText(text)
-                argbField.setSelection(text?.length ?: 0)
+                argbField.setSelection(text.length)
                 internalTextUpdate = false
             }
         }

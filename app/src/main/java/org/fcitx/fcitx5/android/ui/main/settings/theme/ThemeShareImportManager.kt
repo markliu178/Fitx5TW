@@ -23,10 +23,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import org.fcitx.fcitx5.android.BuildConfig
 import org.fcitx.fcitx5.android.R
-import org.fcitx.fcitx5.android.data.theme.CustomThemeSerializer
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.data.theme.ThemeFilesManager
 import org.fcitx.fcitx5.android.data.theme.ThemeManager
@@ -40,9 +38,7 @@ import org.fcitx.fcitx5.android.utils.queryFileName
 import org.fcitx.fcitx5.android.utils.toast
 import java.io.ByteArrayInputStream
 import java.io.File
-import java.nio.charset.Charset
 import java.util.UUID
-import java.util.zip.ZipInputStream
 
 class ThemeShareImportManager(
     private val fragment: Fragment,
@@ -329,16 +325,9 @@ class ThemeShareImportManager(
 
     private fun importDecodedTheme(theme: Theme.Custom, migrated: Boolean) {
         val existing = ThemeManager.getTheme(theme.name)
-        if (existing != null && existing !is Theme.Custom) {
-            fragment.viewLifecycleOwner.lifecycleScope.launch {
-                fragment.requireContext().importErrorDialog(R.string.exception_theme_name_clash)
-            }
-            return
-        }
         val importedName = ThemeManager.nonActiveImportName(theme.name)
         val themeToSave = theme.copy(name = importedName)
-        val existed = ThemeManager.getTheme(theme.name) as? Theme.Custom
-        if (existed != null && importedName == theme.name) {
+        if (existing != null && importedName == theme.name) {
             MaterialAlertDialogBuilder(fragment.requireContext())
                 .setIconAttribute(android.R.attr.alertDialogIcon)
                 .setTitle(R.string.theme_import_overwrite_title)
@@ -380,10 +369,6 @@ class ThemeShareImportManager(
                 runCatching { decodeThemeFromZipBytes(zipBytes) }.getOrNull()
             }
             val existing = preDecoded?.let { ThemeManager.getTheme(it.name) }
-            if (existing != null && existing !is Theme.Custom) {
-                ctx.importErrorDialog(R.string.exception_theme_name_clash)
-                return@launch
-            }
             val decodedName = preDecoded?.name
             val importedName = preDecoded?.let { ThemeManager.nonActiveImportName(it.name) }
             val doImport = {
